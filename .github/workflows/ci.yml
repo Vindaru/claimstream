@@ -26,3 +26,30 @@ jobs:
 
       - name: Build the Intake Service image
         run: docker build -f intake-service/Dockerfile -t claimstream/intake-service:ci .
+
+  copilot-evals:
+    # Claims Copilot: offline tests and the golden-set eval against the free rule-based fake (no API keys, $0).
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: claims-copilot
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: claims-copilot/requirements.txt
+
+      - name: Install
+        run: pip install -r requirements.txt
+
+      - name: Unit tests (PHI masking, trace shape)
+        run: python -m pytest -q
+
+      - name: Golden-set eval, offline fake
+        # The fake fails 3 of 12 cases on purpose, so this step shows the scorecard without failing the build.
+        run: |
+          python build_golden_set.py
+          python run_evals.py || echo "Offline fake scored below 12/12, as designed; see the scorecard above."
