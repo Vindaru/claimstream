@@ -27,6 +27,9 @@ jobs:
       - name: Build the Intake Service image
         run: docker build -f intake-service/Dockerfile -t claimstream/intake-service:ci .
 
+      - name: Build the Adjudication Service image
+        run: docker build -f adjudication-service/Dockerfile -t claimstream/adjudication-service:ci .
+
   copilot-evals:
     # Claims Copilot: offline tests and the golden-set eval against the free rule-based fake (no API keys, $0).
     runs-on: ubuntu-latest
