@@ -9,13 +9,24 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
           cache: maven
+
+      # The wrapper downloads Maven itself into ~/.m2/wrapper; setup-java only caches ~/.m2/repository.
+      - name: Cache the Maven distribution
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper
+          key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+
+      # A one-off network failure fetching Maven must not fail the build: retry before the real work.
+      - name: Download Maven (with retries)
+        run: for i in 1 2 3; do ./mvnw -B -q --version && exit 0; echo "retry $i"; sleep $((i * 10)); done; exit 1
 
       # validate (Checkstyle) -> compile -> test (unit + Testcontainers; Docker is preinstalled on the runner)
       - name: Build and test
@@ -37,9 +48,9 @@ jobs:
       run:
         working-directory: claims-copilot
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
