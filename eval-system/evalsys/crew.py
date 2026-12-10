@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import time
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from evalsys.doc_store import DocStore, get_doc_store
@@ -42,6 +42,14 @@ class CrewOutput:
     @property
     def latency_ms(self) -> float:
         return sum(s.latency_ms for s in self.trace)
+
+    def to_dict(self) -> dict:
+        """JSON-ready, so the output (and its whole trace) can travel over Kafka."""
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "CrewOutput":
+        return cls(**{**data, "trace": [StepRecord(**s) for s in data["trace"]]})
 
 
 def _timed(fn, *args):

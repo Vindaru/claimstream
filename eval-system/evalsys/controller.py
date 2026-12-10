@@ -75,9 +75,22 @@ def main(argv: list[str] | None = None) -> Scorecard:
     p.add_argument("--run-id", default="v1")
     p.add_argument("--app", action="append", help="app to run (repeatable); default: all apps")
     p.add_argument("--model", default=apps.DEFAULT_MODEL)
+    p.add_argument("--source", choices=["direct", "kafka"], default="direct",
+                   help="direct: call the apps here; kafka: score what the crew wrote to claims.decided")
     args = p.parse_args(argv)
 
-    card = evaluate(args.run_id, run_apps(load_claims(), args.app or list(apps.APPS), args.model))
+    cases = load_claims()
+    if args.source == "kafka":
+        from evalsys.bus import KafkaBus
+        from evalsys.stream import collect
+
+        outputs = collect(KafkaBus(), args.run_id, cases)
+        if not outputs:
+            raise SystemExit(f"no decided claims for run {args.run_id!r} on Kafka: did the worker run?")
+        args.model = ",".join(sorted({o.model for _, _, o in outputs}))
+    else:
+        outputs = run_apps(cases, args.app or list(apps.APPS), args.model)
+    card = evaluate(args.run_id, outputs)
     print_report(card, args.model)
     return card
 
