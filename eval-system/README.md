@@ -1,16 +1,18 @@
 # eval-system: one evaluation controller for ClaimStream
 
 Scores every agent step and every final answer of the claims AI, on every run.
-Local first and $0: local S3 (moto) in Docker, fake LLMs, no paid calls.
+Local first and $0: local S3 and Kafka in Docker, a deterministic fake LLM, no paid calls.
+
+![dashboard](docs/dashboard.png)
 
 ```
-policy docs (folder or S3 "claims-policy-docs")
-        │
-   Retriever (BM25)  ── "MRI, no prior auth" → POL-002
-        │
-   claims crew: Intake → Policy → Decision → Explain (fake LLM) ── trace of every step
-        │
-   checks (Step 5) → Scorecard (Step 1) → dashboard / CI gate
+claim ─► Kafka claims.submitted ─► crew: Intake → Policy (RAG over S3 docs) → Decision → Explain
+                                        │ trace of every step (input, output, ms, tool calls)
+                                        ▼
+                       Kafka claims.decided ─► controller ─► 7 checks per claim ─► report card
+                                                                  │
+                                         runs/v1.json, v2.json ◄──┤
+                                         compare → dashboard → CI gate
 ```
 
 ## Run it (Mac)
@@ -20,44 +22,56 @@ cd eval-system
 conda deactivate                       # if conda is on
 uv venv --python 3.12 .venv && source .venv/bin/activate
 uv pip install -r requirements.txt
-python -m pytest -q                    # 20 tests, no network, no Docker
+python -m pytest -q                    # 36 tests (+1 Kafka test when KAFKA_BOOTSTRAP is set)
 ```
 
-## Local S3 (Step 2)
+## The main commands
 
 ```bash
-docker compose -f infra/docker-compose.yml up -d      # local S3 on :5000
-export AWS_ENDPOINT_URL=http://localhost:5000 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION=us-east-1
-python -m evalsys.load_docs                           # uploaded 3 docs: POL-001, POL-002, POL-003
-EVAL_DOC_STORE=s3 python -m evalsys.retriever "MRI, no prior auth"
+python -m evalsys.controller --run-id v1                                   # report card for every check
+python -m evalsys.controller --run-id v2 --model fake-llm-v2 --compare-to v1  # catch v2's regressions
+python -m evalsys.gate --baseline v1                                       # exit 0 = pass, 1 = blocked
+python -m evalsys.dashboard --runs v1 v2 && open reports/dashboard.html
+```
+
+Add `--save` to the controller to store a run in `runs/<run-id>.json`. `runs/v1.json` is the
+baseline the CI gate compares against.
+
+## With Kafka and local S3 in Docker
+
+```bash
+docker compose -f infra/docker-compose.yml up -d --build   # S3 :5000, Kafka :9094, crew-worker
+export KAFKA_BOOTSTRAP=localhost:9094
+python -m evalsys.stream submit --run-id k1                # 6 claims -> claims.submitted
+python -m evalsys.controller --run-id k1 --source kafka    # scores what the worker put on claims.decided
+KAFKA_BOOTSTRAP=localhost:9094 python -m pytest -q         # includes the real Kafka round trip
 docker compose -f infra/docker-compose.yml down
 ```
 
-## Retriever (Step 3)
+Policy docs from local S3 instead of the folder:
 
 ```bash
-python -m evalsys.retriever "MRI, no prior auth"       # POL-002 first
-python -m evalsys.retriever "22nd PT visit this year"  # POL-003 first
+export AWS_ENDPOINT_URL=http://localhost:5000 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION=us-east-1
+python -m evalsys.load_docs                                # uploaded 3 docs: POL-001, POL-002, POL-003
+EVAL_DOC_STORE=s3 python -m evalsys.retriever "MRI, no prior auth"
 ```
 
-## Claims crew (Step 4)
+## Pieces
 
-```bash
-python -m evalsys.crew                 # all 6 test claims in data/claims.jsonl
-python -m evalsys.crew CLM-6001        # MRI without prior auth -> DENY CO-197, per-step trace
-```
-
-## Steps
-
-| # | Step | Status |
+| Step | File | What it does |
 |---|---|---|
-| 1 | Report card: `Result` + `Scorecard` | done |
-| 2 | Policy docs in S3: `doc_store.py`, `load_docs.py`, 3 Silver PPO policies | done |
-| 3 | RAG retriever over the docs | done |
-| 4 | Multi-agent claims crew (intake, policy, decision, explain), fake LLM | done |
-| 5 | Checks library | next |
-| 6 | Controller: one command runs every app and every check | |
-| 7 | Kafka: claims flow through topics | |
-| 8 | Run history (v1 vs v2) | |
-| 9 | HTML dashboard + GitHub Actions gate | |
-| 10 | AWS deploy (only with a measured cost and an OK) | |
+| 1 | `evalsys/scorecard.py` | `Result` (one check on one case) and `Scorecard` (one run) |
+| 2 | `evalsys/doc_store.py`, `load_docs.py`, `docs/policies/` | 3 Silver PPO policies, read from a folder or S3 |
+| 3 | `evalsys/retriever.py` | BM25 search: "MRI, no prior auth" → POL-002 |
+| 4 | `evalsys/crew.py`, `fake_llm.py`, `data/claims.jsonl` | 4 agents with a per-step trace; 6 golden claims |
+| 5 | `evalsys/checks.py` | 7 named checks, each tied to an agent step |
+| 6 | `evalsys/controller.py`, `apps.py` | one command: every app, every case, every check |
+| 7 | `evalsys/bus.py`, `stream.py`, `Dockerfile`, `infra/` | claims through Kafka topics; crew as a container |
+| 8 | `evalsys/history.py`, `runs/` | saved runs, v1 vs v2 compare; `fake-llm-v2` has planted regressions |
+| 9 | `evalsys/dashboard.py`, `gate.py`, `../.github/workflows/eval-gate.yml` | HTML dashboard; CI gate with real Kafka |
+| 10 | `docs/AWS_PLAN.md`, `docs/INTERVIEW.md` | AWS plan and cost (not deployed); teach-back |
+
+## Plugging in a real or fine-tuned model
+Write a class with the four `FakeLLM` methods (`extract`, `write_query`, `decide`, `explain`) and add
+it to `MODELS` in `evalsys/apps.py`. Then `--model <name>`: same cases, same checks, same report.
+Real models cost money: add a spending cap before running one.
