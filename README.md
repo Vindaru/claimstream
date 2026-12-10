@@ -46,7 +46,9 @@ flowchart LR
         golden[(Golden set<br/>12 cases)] --> evals[4 code checks<br/>+ LLM judge] --> lf
         agent --> evals
     end
-    engine -.->|M5 planned| kafka[[Kafka claim events]]
+    intake -->|M5: outbox, claims.received| kafka[[Kafka claim events]]
+    kafka --> adj[Adjudication Service<br/>idempotent consumer] --> engine
+    adj -->|claims.adjudicated| kafka
     kafka -.->|M8.5 planned| triage[LangGraph pend-queue triage<br/>+ RAG on pgvector]
     triage -.->|advises| human[Human reviewer decides]
 ```
