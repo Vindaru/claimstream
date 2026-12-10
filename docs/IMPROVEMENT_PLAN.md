@@ -28,7 +28,7 @@ each gap. The Status column is updated as items land. Targets are realistic for 
 | 2.2 | Real-model run v3 (Claude) vs fake v1 | `runs/v3.json` on the dashboard | needs a spending cap |
 | 2.3 | LLM judge for faithfulness, calibrated on ~20 hand labels | Agreement rate recorded | needs a spending cap |
 | 2.4 | Bootstrap confidence intervals; gate blocks only real regressions | Ranges on the dashboard | ✅ Wilson ranges per check; paired bootstrap per change; safety checks block on any new failure |
-| 2.5 | Retrieval metrics: recall@k, MRR over many questions | Report table | |
+| 2.5 | Retrieval metrics: recall@k, MRR over many questions | Report table | ✅ 40 questions: recall@1 100%, abstain 100%; threshold sweep; 3 known misses for 4.5 |
 | 2.6 | Cost and token checks per run | New check + tile | |
 | 2.7 | Online eval: score a sample of live `claims.decided`, alert on drops | Demo alert | |
 

@@ -1,0 +1,40 @@
+{"question": "emergency room visit, chest pain", "expected_doc": "POL-001", "why": "crew wording"}
+{"question": "ER visit for a broken arm", "expected_doc": "POL-001", "why": "shorthand ER"}
+{"question": "went to the ER with a cold", "expected_doc": "POL-001", "why": "shorthand, non-emergency"}
+{"question": "is an ER copay waived if I'm admitted to the hospital", "expected_doc": "POL-001", "why": "admission rule"}
+{"question": "emergency visit copay amount", "expected_doc": "POL-001", "why": "copay question"}
+{"question": "non-emergency visit to the emergency room", "expected_doc": "POL-001", "why": "policy wording"}
+{"question": "denial code CO-50 emergency", "expected_doc": "POL-001", "why": "code lookup"}
+{"question": "ER refill of a prescription", "expected_doc": "POL-001", "why": "non-emergency example"}
+{"question": "emergency room admitted overnight", "expected_doc": "POL-001", "why": "admission"}
+{"question": "urgent emergency room trip after a fall", "expected_doc": "POL-001", "why": "paraphrase"}
+{"question": "MRI, no prior auth", "expected_doc": "POL-002", "why": "shorthand auth"}
+{"question": "CT scan without precert", "expected_doc": "POL-002", "why": "shorthand precert"}
+{"question": "PET scan authorization", "expected_doc": "POL-002", "why": "PET"}
+{"question": "does my MRI need approval before the scan", "expected_doc": "POL-002", "why": "paraphrase"}
+{"question": "prior authorization expired before the date of service", "expected_doc": "POL-002", "why": "expiry rule"}
+{"question": "advanced imaging rules", "expected_doc": "POL-002", "why": "category"}
+{"question": "denial code CO-197", "expected_doc": "POL-002", "why": "code lookup"}
+{"question": "knee MRI preauth", "expected_doc": "POL-002", "why": "shorthand preauth"}
+{"question": "CT abdomen authorization number missing", "expected_doc": "POL-002", "why": "paraphrase"}
+{"question": "brain MRI imaging", "expected_doc": "POL-002", "why": "paraphrase"}
+{"question": "22nd PT visit this year", "expected_doc": "POL-003", "why": "shorthand PT"}
+{"question": "physical therapy visit limit", "expected_doc": "POL-003", "why": "crew wording"}
+{"question": "how many physical therapy visits per calendar year", "expected_doc": "POL-003", "why": "paraphrase"}
+{"question": "PT visit 21", "expected_doc": "POL-003", "why": "boundary"}
+{"question": "specialist copay for therapy visits", "expected_doc": "POL-003", "why": "copay"}
+{"question": "benefit maximum reached for therapy", "expected_doc": "POL-003", "why": "limit wording"}
+{"question": "denial code CO-119", "expected_doc": "POL-003", "why": "code lookup"}
+{"question": "physical therapy after knee surgery", "expected_doc": "POL-003", "why": "paraphrase"}
+{"question": "PT benefit limit", "expected_doc": "POL-003", "why": "shorthand"}
+{"question": "therapy visits 1 to 20", "expected_doc": "POL-003", "why": "numbers"}
+{"question": "dental cleaning", "expected_doc": null, "why": "not covered by any policy"}
+{"question": "eye exam and glasses", "expected_doc": null, "why": "not covered"}
+{"question": "office visit", "expected_doc": null, "why": "common words only"}
+{"question": "annual check-up", "expected_doc": null, "why": "common words only"}
+{"question": "flu shot", "expected_doc": null, "why": "not covered"}
+{"question": "ambulance ride", "expected_doc": null, "why": "not covered"}
+{"question": "hearing aids", "expected_doc": null, "why": "not covered"}
+{"question": "unknown service", "expected_doc": null, "why": "common words only"}
+{"question": "chiropractor adjustment", "expected_doc": null, "why": "not covered"}
+{"question": "prescription drug price", "expected_doc": null, "why": "not covered"}

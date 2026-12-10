@@ -22,7 +22,7 @@ cd eval-system
 conda deactivate                       # if conda is on
 uv venv --python 3.12 .venv && source .venv/bin/activate
 uv pip install -r requirements-dev.txt
-python -m pytest -q                    # 64 tests (+1 Kafka test when KAFKA_BOOTSTRAP is set)
+python -m pytest -q                    # 73 tests (+1 Kafka test when KAFKA_BOOTSTRAP is set)
 ruff check . && mypy                   # lint and types, as in CI
 python -m pytest -q --cov              # coverage (CI floor: 80%)
 ```
@@ -42,6 +42,15 @@ whose paired-bootstrap interval is entirely below zero; smaller drops are warnin
 
 Add `--save` to the controller to store a run in `runs/<run-id>.json`. `runs/v1.json` is the
 baseline the CI gate compares against.
+
+## Retrieval metrics
+
+```bash
+python -m evalsys.retrieval_eval      # recall@1/@3, MRR, abstention, threshold sweep -> reports/retrieval.md
+```
+
+40 questions in `data/retrieval_questions.jsonl` (paraphrases, shorthand, code lookups, and 10 that no
+policy answers). Tests hold the floors: recall@1 >= 95%, abstention 100%.
 
 ## With Kafka and local S3 in Docker
 
