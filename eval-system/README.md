@@ -8,7 +8,9 @@ policy docs (folder or S3 "claims-policy-docs")
         │
    Retriever (BM25)  ── "MRI, no prior auth" → POL-002
         │
-   claims crew (Step 4) → checks (Step 5) → Scorecard (Step 1) → dashboard / CI gate
+   claims crew: Intake → Policy → Decision → Explain (fake LLM) ── trace of every step
+        │
+   checks (Step 5) → Scorecard (Step 1) → dashboard / CI gate
 ```
 
 ## Run it (Mac)
@@ -18,7 +20,7 @@ cd eval-system
 conda deactivate                       # if conda is on
 uv venv --python 3.12 .venv && source .venv/bin/activate
 uv pip install -r requirements.txt
-python -m pytest -q                    # 11 tests, no network, no Docker
+python -m pytest -q                    # 20 tests, no network, no Docker
 ```
 
 ## Local S3 (Step 2)
@@ -38,6 +40,13 @@ python -m evalsys.retriever "MRI, no prior auth"       # POL-002 first
 python -m evalsys.retriever "22nd PT visit this year"  # POL-003 first
 ```
 
+## Claims crew (Step 4)
+
+```bash
+python -m evalsys.crew                 # all 6 test claims in data/claims.jsonl
+python -m evalsys.crew CLM-6001        # MRI without prior auth -> DENY CO-197, per-step trace
+```
+
 ## Steps
 
 | # | Step | Status |
@@ -45,8 +54,8 @@ python -m evalsys.retriever "22nd PT visit this year"  # POL-003 first
 | 1 | Report card: `Result` + `Scorecard` | done |
 | 2 | Policy docs in S3: `doc_store.py`, `load_docs.py`, 3 Silver PPO policies | done |
 | 3 | RAG retriever over the docs | done |
-| 4 | Multi-agent claims crew (intake, policy, decision, explain), fake LLM | next |
-| 5 | Checks library | |
+| 4 | Multi-agent claims crew (intake, policy, decision, explain), fake LLM | done |
+| 5 | Checks library | next |
 | 6 | Controller: one command runs every app and every check | |
 | 7 | Kafka: claims flow through topics | |
 | 8 | Run history (v1 vs v2) | |
