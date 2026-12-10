@@ -24,7 +24,9 @@ def test_v2_regressions_are_caught_and_located():
     assert not cmp.ok
     assert set(cmp.regressions) == {"No made-up denial codes", "Correct decision and code", "Faithful explanation"}
     made_up = [r for r in cmp.newly_failing if r.check == "No made-up denial codes"]
-    assert [(r.case_id, r.agent_step) for r in made_up] == [("CLM-6003", "decision")]
+    # v2 invents CO-4 on every "not an emergency" ER denial, and the blame lands on the decision step.
+    assert [(r.case_id, r.agent_step) for r in made_up] == [
+        ("CLM-6003", "decision"), ("CLM-6015", "decision"), ("CLM-6018", "decision")]
     assert cmp.checks["Retrieves the right policy doc"] == (1.0, 1.0)      # retrieval did not break
     assert cmp.steps["explain"][1] < cmp.steps["explain"][0]
 

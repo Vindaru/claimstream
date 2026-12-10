@@ -110,7 +110,12 @@ that need explaining."*
 3. **Why key by member id?** Ordering is per partition, and duplicate and visit-limit rules depend on the member's earlier claims. Watch for hot partitions.
 4. **Redis dies mid-request?** The lock expires in 30 s and the Postgres unique constraint still rejects the duplicate: loss of speed, not correctness.
 5. **How do you evaluate a multi-agent system?** Per step, not just the final answer; deterministic checks first, an LLM judge only where meaning matters and only after calibration; versioned runs and a gate.
-6. **Six golden claims?** Proves the pipeline, not statistics. Growing to 30+ with confidence intervals (plan 2.1, 2.4).
+6. **Is the golden set big enough?** It started at 6 claims, which proves the pipeline but not much else. Growing it to 30
+   (boundaries, expired auth, admission, injection, uncovered services) found three real bugs on the first run: claims no
+   policy covers were *denied* because a common word matched the MRI policy, an expired prior auth was *approved*, and an
+   ER visit ending in admission was *denied*. Fixes: a measured minimum relevance score with routing to a person, auth
+   validity on the date of service, admission counts as emergency; each has a regression test. Next: confidence
+   intervals (plan 2.4), because 30 is still small.
 7. **Hallucinated denial codes?** The check accepts only codes present in the policy the agent retrieved; at runtime the same check becomes a guard (plan 4.4).
 8. **Why not LangGraph or CrewAI?** A fixed 4-step pipeline is easier to test as plain code; LangGraph comes with branching and human review (plan 4.3).
 9. **What breaks first at 10×?** LLM rate limits and cost, then partition count, then Postgres connections if replicas and pool are not sized together.

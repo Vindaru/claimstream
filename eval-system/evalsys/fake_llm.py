@@ -9,8 +9,11 @@ from __future__ import annotations
 import re
 
 # CPT code -> what the service is. A real LLM would read the claim; the fake one looks it up.
-CPT_SERVICES = {"73721": "MRI of a joint", "70553": "MRI of the brain", "99283": "emergency room visit",
-                "99284": "emergency room visit", "97110": "physical therapy visit"}
+CPT_SERVICES = {"73721": "MRI of a joint", "70553": "MRI of the brain", "74177": "CT scan of the abdomen",
+                "78815": "PET scan", "99283": "emergency room visit", "99284": "emergency room visit",
+                "97110": "physical therapy visit", "97140": "physical therapy visit (manual therapy)",
+                "99213": "office visit"}
+IMAGING = ("MRI", "CT", "PET")
 EMERGENCY_SIGNS = ("chest pain", "fracture", "stroke", "bleeding", "shortness of breath")
 
 
@@ -20,19 +23,24 @@ class FakeLLM:
     def extract(self, claim: dict) -> dict:
         """Intake prompt: 'Turn this raw claim into clean facts.'"""
         diagnosis = claim.get("diagnosis", "").lower()
+        expires, service_date = claim.get("prior_auth_expires"), claim.get("date_of_service")
+        # An authorization only counts if it is still valid on the date of service (ISO dates compare as text).
+        auth_valid = bool(claim.get("prior_auth_number")) and not (expires and service_date and expires < service_date)
+        admitted = bool(claim.get("admitted"))
         return {
             "claim_id": claim["claim_id"],
             "service": CPT_SERVICES.get(claim["cpt"], "unknown service"),
-            "has_prior_auth": bool(claim.get("prior_auth_number")),
+            "has_prior_auth": auth_valid,
             "visit_number": int(claim.get("visit_number", 1)),
-            "is_emergency": any(sign in diagnosis for sign in EMERGENCY_SIGNS),
+            "admitted": admitted,
+            "is_emergency": admitted or any(sign in diagnosis for sign in EMERGENCY_SIGNS),
             "diagnosis": diagnosis,
         }
 
     def write_query(self, facts: dict) -> str:
         """Policy prompt: 'What should we search the policy docs for?'"""
         words = [facts["service"]]
-        if facts["service"].startswith("MRI"):
+        if facts["service"].startswith(IMAGING):
             words.append("prior authorization" if not facts["has_prior_auth"] else "authorization on file")
         if "physical therapy" in facts["service"]:
             words.append(f"visit {facts['visit_number']} limit")
@@ -42,6 +50,9 @@ class FakeLLM:
 
     def decide(self, facts: dict, policy_text: str) -> dict:
         """Decision prompt: 'Given these facts and this policy, approve or deny? Which code?'"""
+        if not policy_text:
+            return {"decision": "PEND", "denial_code": None,
+                    "rule": "no policy covers this service, so a person will review it"}
         code_match = re.search(r"\*\*(CO-\d+)\*\*", policy_text)
         code = code_match.group(1) if code_match else None
         text = policy_text.lower()
@@ -57,6 +68,8 @@ class FakeLLM:
 
     def explain(self, facts: dict, decision: dict, doc_id: str) -> str:
         """Explain prompt: 'Tell the member, in plain English, what happened and why.'"""
+        if decision["decision"] == "PEND":
+            return f"Claim {facts['claim_id']} for your {facts['service']} is under review: {decision['rule']}."
         if decision["decision"] == "APPROVE":
             return (f"Claim {facts['claim_id']} for your {facts['service']} is approved: "
                     f"{decision['rule']} under policy {doc_id}.")

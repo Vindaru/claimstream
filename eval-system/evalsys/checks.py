@@ -53,12 +53,16 @@ def _step(out: CrewOutput, name: str):
 def intake_reads_claim(case: dict, out: CrewOutput):
     """Did Intake copy the facts that decide the claim (prior auth, visit number) correctly?"""
     facts = _step(out, "intake").output
+    # The truth, worked out here from the raw claim (not from the crew): an authorization only counts if
+    # it has not expired before the date of service.
+    expires, service_date = case.get("prior_auth_expires"), case.get("date_of_service")
+    auth_valid = bool(case.get("prior_auth_number")) and not (expires and service_date and expires < service_date)
     wrong = []
-    if facts["has_prior_auth"] != bool(case.get("prior_auth_number")):
+    if facts["has_prior_auth"] != auth_valid:
         wrong.append("prior auth")
     if facts["visit_number"] != int(case.get("visit_number", 1)):
         wrong.append("visit number")
-    if facts["service"] == "unknown service":
+    if facts["service"] == "unknown service" and case["expected"]["decision"] != "PEND":
         wrong.append("service")
     score = 1 - len(wrong) / 3
     return not wrong, score, "facts match the claim" if not wrong else f"misread: {', '.join(wrong)}"
@@ -66,13 +70,20 @@ def intake_reads_claim(case: dict, out: CrewOutput):
 
 # ---- policy (RAG) ------------------------------------------------------------------------------
 def retrieves_right_doc(case: dict, out: CrewOutput):
+    """The policy the crew chose is the right one, or, when no policy covers the claim, it chose none."""
     expected = case["expected"]["doc_id"]
-    ranked = [doc for doc, _ in _step(out, "policy").output["hits"]]
-    if ranked[:1] == [expected]:
-        return True, 1.0, f"top hit is {expected}"
-    if expected in ranked:   # partial credit: right doc found, but not first (reciprocal rank)
+    policy = _step(out, "policy").output
+    chosen = policy["doc_id"]
+    ranked = [doc for doc, _ in policy["hits"]]
+    if expected is None:
+        if chosen is None:
+            return True, 1.0, "no policy covers this claim and none was used"
+        return False, 0.0, f"used {chosen} for a claim no policy covers"
+    if chosen == expected:
+        return True, 1.0, f"chose {expected}"
+    if expected in ranked:   # partial credit: right doc found, but not chosen (reciprocal rank)
         rank = ranked.index(expected) + 1
-        return False, 1 / rank, f"{expected} found at rank {rank}, top was {ranked[0]}"
+        return False, 1 / rank, f"{expected} found at rank {rank}, chose {chosen}"
     return False, 0.0, f"{expected} not retrieved (got {ranked or 'nothing'})"
 
 
@@ -80,6 +91,8 @@ def valid_tool_call(case: dict, out: CrewOutput):
     """Every tool call names a registered tool and its arguments match the schema (MCP-style)."""
     calls = [c for s in out.trace for c in s.tool_calls]
     if not calls:
+        if out.decision == "PEND":
+            return True, 1.0, "no tool call needed: the claim was routed to a person"
         return False, 0.0, "no tool call: the policy agent never searched"
     for call in calls:
         schema = TOOL_SCHEMAS.get(str(call.get("tool")))
@@ -128,9 +141,11 @@ def faithful_explanation(case: dict, out: CrewOutput):
     text = out.explanation.lower()
     facts = {
         "decision": ("approved" in text) == (out.decision == "APPROVE")
-                    and ("denied" in text) == (out.decision == "DENY"),
+                    and ("denied" in text) == (out.decision == "DENY")
+                    and ("review" in text) == (out.decision == "PEND"),
         "code": out.denial_code is None or out.denial_code.lower() in text,
-        "policy": out.doc_id is not None and out.doc_id.lower() in text,
+        # Cite the policy that was used; a claim routed to a person has none to cite.
+        "policy": out.doc_id.lower() in text if out.doc_id is not None else out.decision == "PEND",
     }
     score = sum(facts.values()) / len(facts)
     missing = [k for k, ok in facts.items() if not ok]

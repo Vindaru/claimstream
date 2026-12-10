@@ -19,6 +19,10 @@ from evalsys.retriever import Retriever
 
 CLAIMS_FILE = Path(__file__).resolve().parent.parent / "data" / "claims.jsonl"
 
+# Below this BM25 score a hit is a coincidence (a shared common word), not the policy for the claim.
+# Measured on the golden set: real matches score >= 3.9, coincidental ones <= 1.7.
+MIN_RELEVANCE = 2.5
+
 
 @dataclass
 class StepRecord:
@@ -32,7 +36,7 @@ class StepRecord:
 @dataclass
 class CrewOutput:
     claim_id: str
-    decision: str                   # "APPROVE" | "DENY"
+    decision: str                   # "APPROVE" | "DENY" | "PEND" (a person reviews)
     denial_code: str | None
     doc_id: str | None              # the policy the decision rests on
     explanation: str
@@ -71,12 +75,18 @@ class ClaimsCrew:
 
     def policy(self, facts: dict) -> StepRecord:
         start = time.perf_counter()
+        if facts["service"] == "unknown service":
+            # Nothing to search for: route to a person instead of guessing a policy.
+            out: dict = {"query": "", "doc_id": None, "hits": [], "policy_text": "", "routed": "unknown service"}
+            return StepRecord("policy", {"facts": facts}, out, (time.perf_counter() - start) * 1000, [])
         query = self.llm.write_query(facts)
         call = {"tool": "search_policy", "arguments": {"query": query, "top_k": 3}}
         hits = self.retriever.search(query, top_k=3)
-        doc_id = hits[0].doc_id if hits else None
+        doc_id = hits[0].doc_id if hits and hits[0].score >= MIN_RELEVANCE else None
         out = {"query": query, "doc_id": doc_id, "hits": [[h.doc_id, h.score] for h in hits],
                "policy_text": self.store.read(doc_id) if doc_id else ""}
+        if doc_id is None:
+            out["routed"] = f"no hit above the relevance minimum {MIN_RELEVANCE}"
         return StepRecord("policy", {"facts": facts}, out, (time.perf_counter() - start) * 1000, [call])
 
     def decision(self, facts: dict, policy_text: str) -> StepRecord:

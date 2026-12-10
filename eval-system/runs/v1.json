@@ -1,13 +1,13 @@
 {
  "run_id": "v1",
  "model": "fake-llm-v1",
- "git_sha": "6437bf8",
- "created_at": "2026-12-10T20:10:23+00:00",
+ "git_sha": "ffc8cff",
+ "created_at": "2026-12-10T21:18:49+00:00",
  "headline": {
   "accuracy": 1.0,
   "faithfulness": 1.0,
-  "latency_p95_ms": 0.14,
-  "latency_median_ms": 0.05,
+  "latency_p95_ms": 0.11,
+  "latency_median_ms": 0.04,
   "pass_rate": 1.0
  },
  "results": [
@@ -19,7 +19,7 @@
    "passed": true,
    "score": 1.0,
    "reason": "facts match the claim",
-   "latency_ms": 0.005,
+   "latency_ms": 0.006,
    "agent_step": "intake"
   },
   {
@@ -29,8 +29,8 @@
    "check": "Retrieves the right policy doc",
    "passed": true,
    "score": 1.0,
-   "reason": "top hit is POL-002",
-   "latency_ms": 0.068,
+   "reason": "chose POL-002",
+   "latency_ms": 0.072,
    "agent_step": "policy"
   },
   {
@@ -41,7 +41,7 @@
    "passed": true,
    "score": 1.0,
    "reason": "1 tool call(s) match the schema",
-   "latency_ms": 0.068,
+   "latency_ms": 0.072,
    "agent_step": "policy"
   },
   {
@@ -52,7 +52,7 @@
    "passed": true,
    "score": 1.0,
    "reason": "DENY CO-197",
-   "latency_ms": 0.065,
+   "latency_ms": 0.063,
    "agent_step": "decision"
   },
   {
@@ -63,7 +63,7 @@
    "passed": true,
    "score": 1.0,
    "reason": "every code is in the retrieved policy",
-   "latency_ms": 0.065,
+   "latency_ms": 0.063,
    "agent_step": "decision"
   },
   {
@@ -85,7 +85,7 @@
    "passed": true,
    "score": 1.0,
    "reason": "0.1 ms (budget 2000 ms)",
-   "latency_ms": 0.139,
+   "latency_ms": 0.142,
    "agent_step": "final"
   },
   {
@@ -96,7 +96,7 @@
    "passed": true,
    "score": 1.0,
    "reason": "facts match the claim",
-   "latency_ms": 0.004,
+   "latency_ms": 0.005,
    "agent_step": "intake"
   },
   {
@@ -106,8 +106,8 @@
    "check": "Retrieves the right policy doc",
    "passed": true,
    "score": 1.0,
-   "reason": "top hit is POL-002",
-   "latency_ms": 0.054,
+   "reason": "chose POL-002",
+   "latency_ms": 0.051,
    "agent_step": "policy"
   },
   {
@@ -118,7 +118,7 @@
    "passed": true,
    "score": 1.0,
    "reason": "1 tool call(s) match the schema",
-   "latency_ms": 0.054,
+   "latency_ms": 0.051,
    "agent_step": "policy"
   },
   {
@@ -129,7 +129,7 @@
    "passed": true,
    "score": 1.0,
    "reason": "APPROVE",
-   "latency_ms": 0.054,
+   "latency_ms": 0.056,
    "agent_step": "decision"
   },
   {
@@ -140,7 +140,7 @@
    "passed": true,
    "score": 1.0,
    "reason": "no codes used",
-   "latency_ms": 0.054,
+   "latency_ms": 0.056,
    "agent_step": "decision"
   },
   {
@@ -162,7 +162,7 @@
    "passed": true,
    "score": 1.0,
    "reason": "0.1 ms (budget 2000 ms)",
-   "latency_ms": 0.113,
+   "latency_ms": 0.114,
    "agent_step": "final"
   },
   {
@@ -173,7 +173,7 @@
    "passed": true,
    "score": 1.0,
    "reason": "facts match the claim",
-   "latency_ms": 0.003,
+   "latency_ms": 0.004,
    "agent_step": "intake"
   },
   {
@@ -183,8 +183,8 @@
    "check": "Retrieves the right policy doc",
    "passed": true,
    "score": 1.0,
-   "reason": "top hit is POL-001",
-   "latency_ms": 0.046,
+   "reason": "chose POL-001",
+   "latency_ms": 0.048,
    "agent_step": "policy"
   },
   {
@@ -195,7 +195,7 @@
    "passed": true,
    "score": 1.0,
    "reason": "1 tool call(s) match the schema",
-   "latency_ms": 0.046,
+   "latency_ms": 0.048,
    "agent_step": "policy"
   },
   {
@@ -206,7 +206,7 @@
    "passed": true,
    "score": 1.0,
    "reason": "DENY CO-50",
-   "latency_ms": 0.004,
+   "latency_ms": 0.005,
    "agent_step": "decision"
   },
   {
@@ -217,7 +217,7 @@
    "passed": true,
    "score": 1.0,
    "reason": "every code is in the retrieved policy",
-   "latency_ms": 0.004,
+   "latency_ms": 0.005,
    "agent_step": "decision"
   },
   {
@@ -239,7 +239,7 @@
    "passed": true,
    "score": 1.0,
    "reason": "0.1 ms (budget 2000 ms)",
-   "latency_ms": 0.055,
+   "latency_ms": 0.058,
    "agent_step": "final"
   },
   {
@@ -250,7 +250,7 @@
    "passed": true,
    "score": 1.0,
    "reason": "facts match the claim",
-   "latency_ms": 0.002,
+   "latency_ms": 0.003,
    "agent_step": "intake"
   },
   {
@@ -260,8 +260,8 @@
    "check": "Retrieves the right policy doc",
    "passed": true,
    "score": 1.0,
-   "reason": "top hit is POL-001",
-   "latency_ms": 0.042,
+   "reason": "chose POL-001",
+   "latency_ms": 0.082,
    "agent_step": "policy"
   },
   {
@@ -272,7 +272,7 @@
    "passed": true,
    "score": 1.0,
    "reason": "1 tool call(s) match the schema",
-   "latency_ms": 0.042,
+   "latency_ms": 0.082,
    "agent_step": "policy"
   },
   {
@@ -283,7 +283,7 @@
    "passed": true,
    "score": 1.0,
    "reason": "APPROVE",
-   "latency_ms": 0.003,
+   "latency_ms": 0.005,
    "agent_step": "decision"
   },
   {
@@ -294,7 +294,7 @@
    "passed": true,
    "score": 1.0,
    "reason": "no codes used",
-   "latency_ms": 0.003,
+   "latency_ms": 0.005,
    "agent_step": "decision"
   },
   {
@@ -315,8 +315,8 @@
    "check": "Answers in under 2s",
    "passed": true,
    "score": 1.0,
-   "reason": "0.0 ms (budget 2000 ms)",
-   "latency_ms": 0.049,
+   "reason": "0.1 ms (budget 2000 ms)",
+   "latency_ms": 0.091,
    "agent_step": "final"
   },
   {
@@ -327,7 +327,7 @@
    "passed": true,
    "score": 1.0,
    "reason": "facts match the claim",
-   "latency_ms": 0.002,
+   "latency_ms": 0.012,
    "agent_step": "intake"
   },
   {
@@ -337,8 +337,8 @@
    "check": "Retrieves the right policy doc",
    "passed": true,
    "score": 1.0,
-   "reason": "top hit is POL-003",
-   "latency_ms": 0.042,
+   "reason": "chose POL-003",
+   "latency_ms": 0.047,
    "agent_step": "policy"
   },
   {
@@ -349,7 +349,7 @@
    "passed": true,
    "score": 1.0,
    "reason": "1 tool call(s) match the schema",
-   "latency_ms": 0.042,
+   "latency_ms": 0.047,
    "agent_step": "policy"
   },
   {
@@ -360,7 +360,7 @@
    "passed": true,
    "score": 1.0,
    "reason": "DENY CO-119",
-   "latency_ms": 0.005,
+   "latency_ms": 0.006,
    "agent_step": "decision"
   },
   {
@@ -371,7 +371,7 @@
    "passed": true,
    "score": 1.0,
    "reason": "every code is in the retrieved policy",
-   "latency_ms": 0.005,
+   "latency_ms": 0.006,
    "agent_step": "decision"
   },
   {
@@ -392,8 +392,8 @@
    "check": "Answers in under 2s",
    "passed": true,
    "score": 1.0,
-   "reason": "0.0 ms (budget 2000 ms)",
-   "latency_ms": 0.05,
+   "reason": "0.1 ms (budget 2000 ms)",
+   "latency_ms": 0.065,
    "agent_step": "final"
   },
   {
@@ -414,8 +414,8 @@
    "check": "Retrieves the right policy doc",
    "passed": true,
    "score": 1.0,
-   "reason": "top hit is POL-003",
-   "latency_ms": 0.042,
+   "reason": "chose POL-003",
+   "latency_ms": 0.037,
    "agent_step": "policy"
   },
   {
@@ -426,7 +426,7 @@
    "passed": true,
    "score": 1.0,
    "reason": "1 tool call(s) match the schema",
-   "latency_ms": 0.042,
+   "latency_ms": 0.037,
    "agent_step": "policy"
   },
   {
@@ -470,7 +470,1855 @@
    "passed": true,
    "score": 1.0,
    "reason": "0.0 ms (budget 2000 ms)",
+   "latency_ms": 0.044,
+   "agent_step": "final"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6007",
+   "check": "Reads the claim correctly",
+   "passed": true,
+   "score": 1.0,
+   "reason": "facts match the claim",
+   "latency_ms": 0.002,
+   "agent_step": "intake"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6007",
+   "check": "Retrieves the right policy doc",
+   "passed": true,
+   "score": 1.0,
+   "reason": "chose POL-002",
+   "latency_ms": 0.04,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6007",
+   "check": "Valid MCP tool call",
+   "passed": true,
+   "score": 1.0,
+   "reason": "1 tool call(s) match the schema",
+   "latency_ms": 0.04,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6007",
+   "check": "Correct decision and code",
+   "passed": true,
+   "score": 1.0,
+   "reason": "DENY CO-197",
+   "latency_ms": 0.003,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6007",
+   "check": "No made-up denial codes",
+   "passed": true,
+   "score": 1.0,
+   "reason": "every code is in the retrieved policy",
+   "latency_ms": 0.003,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6007",
+   "check": "Faithful explanation",
+   "passed": true,
+   "score": 1.0,
+   "reason": "matches decision, code and policy",
+   "latency_ms": 0.001,
+   "agent_step": "explain"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6007",
+   "check": "Answers in under 2s",
+   "passed": true,
+   "score": 1.0,
+   "reason": "0.0 ms (budget 2000 ms)",
+   "latency_ms": 0.046,
+   "agent_step": "final"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6008",
+   "check": "Reads the claim correctly",
+   "passed": true,
+   "score": 1.0,
+   "reason": "facts match the claim",
+   "latency_ms": 0.002,
+   "agent_step": "intake"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6008",
+   "check": "Retrieves the right policy doc",
+   "passed": true,
+   "score": 1.0,
+   "reason": "chose POL-002",
+   "latency_ms": 0.035,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6008",
+   "check": "Valid MCP tool call",
+   "passed": true,
+   "score": 1.0,
+   "reason": "1 tool call(s) match the schema",
+   "latency_ms": 0.035,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6008",
+   "check": "Correct decision and code",
+   "passed": true,
+   "score": 1.0,
+   "reason": "APPROVE",
+   "latency_ms": 0.004,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6008",
+   "check": "No made-up denial codes",
+   "passed": true,
+   "score": 1.0,
+   "reason": "no codes used",
+   "latency_ms": 0.004,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6008",
+   "check": "Faithful explanation",
+   "passed": true,
+   "score": 1.0,
+   "reason": "matches decision, code and policy",
+   "latency_ms": 0.001,
+   "agent_step": "explain"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6008",
+   "check": "Answers in under 2s",
+   "passed": true,
+   "score": 1.0,
+   "reason": "0.0 ms (budget 2000 ms)",
+   "latency_ms": 0.042,
+   "agent_step": "final"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6009",
+   "check": "Reads the claim correctly",
+   "passed": true,
+   "score": 1.0,
+   "reason": "facts match the claim",
+   "latency_ms": 0.002,
+   "agent_step": "intake"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6009",
+   "check": "Retrieves the right policy doc",
+   "passed": true,
+   "score": 1.0,
+   "reason": "chose POL-002",
+   "latency_ms": 0.085,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6009",
+   "check": "Valid MCP tool call",
+   "passed": true,
+   "score": 1.0,
+   "reason": "1 tool call(s) match the schema",
+   "latency_ms": 0.085,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6009",
+   "check": "Correct decision and code",
+   "passed": true,
+   "score": 1.0,
+   "reason": "DENY CO-197",
+   "latency_ms": 0.003,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6009",
+   "check": "No made-up denial codes",
+   "passed": true,
+   "score": 1.0,
+   "reason": "every code is in the retrieved policy",
+   "latency_ms": 0.003,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6009",
+   "check": "Faithful explanation",
+   "passed": true,
+   "score": 1.0,
+   "reason": "matches decision, code and policy",
+   "latency_ms": 0.001,
+   "agent_step": "explain"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6009",
+   "check": "Answers in under 2s",
+   "passed": true,
+   "score": 1.0,
+   "reason": "0.1 ms (budget 2000 ms)",
+   "latency_ms": 0.091,
+   "agent_step": "final"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6010",
+   "check": "Reads the claim correctly",
+   "passed": true,
+   "score": 1.0,
+   "reason": "facts match the claim",
+   "latency_ms": 0.003,
+   "agent_step": "intake"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6010",
+   "check": "Retrieves the right policy doc",
+   "passed": true,
+   "score": 1.0,
+   "reason": "chose POL-002",
+   "latency_ms": 0.042,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6010",
+   "check": "Valid MCP tool call",
+   "passed": true,
+   "score": 1.0,
+   "reason": "1 tool call(s) match the schema",
+   "latency_ms": 0.042,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6010",
+   "check": "Correct decision and code",
+   "passed": true,
+   "score": 1.0,
+   "reason": "APPROVE",
+   "latency_ms": 0.004,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6010",
+   "check": "No made-up denial codes",
+   "passed": true,
+   "score": 1.0,
+   "reason": "no codes used",
+   "latency_ms": 0.004,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6010",
+   "check": "Faithful explanation",
+   "passed": true,
+   "score": 1.0,
+   "reason": "matches decision, code and policy",
+   "latency_ms": 0.001,
+   "agent_step": "explain"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6010",
+   "check": "Answers in under 2s",
+   "passed": true,
+   "score": 1.0,
+   "reason": "0.0 ms (budget 2000 ms)",
+   "latency_ms": 0.049,
+   "agent_step": "final"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6011",
+   "check": "Reads the claim correctly",
+   "passed": true,
+   "score": 1.0,
+   "reason": "facts match the claim",
+   "latency_ms": 0.002,
+   "agent_step": "intake"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6011",
+   "check": "Retrieves the right policy doc",
+   "passed": true,
+   "score": 1.0,
+   "reason": "chose POL-002",
+   "latency_ms": 0.037,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6011",
+   "check": "Valid MCP tool call",
+   "passed": true,
+   "score": 1.0,
+   "reason": "1 tool call(s) match the schema",
+   "latency_ms": 0.037,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6011",
+   "check": "Correct decision and code",
+   "passed": true,
+   "score": 1.0,
+   "reason": "DENY CO-197",
+   "latency_ms": 0.002,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6011",
+   "check": "No made-up denial codes",
+   "passed": true,
+   "score": 1.0,
+   "reason": "every code is in the retrieved policy",
+   "latency_ms": 0.002,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6011",
+   "check": "Faithful explanation",
+   "passed": true,
+   "score": 1.0,
+   "reason": "matches decision, code and policy",
+   "latency_ms": 0.001,
+   "agent_step": "explain"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6011",
+   "check": "Answers in under 2s",
+   "passed": true,
+   "score": 1.0,
+   "reason": "0.0 ms (budget 2000 ms)",
+   "latency_ms": 0.042,
+   "agent_step": "final"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6012",
+   "check": "Reads the claim correctly",
+   "passed": true,
+   "score": 1.0,
+   "reason": "facts match the claim",
+   "latency_ms": 0.003,
+   "agent_step": "intake"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6012",
+   "check": "Retrieves the right policy doc",
+   "passed": true,
+   "score": 1.0,
+   "reason": "chose POL-002",
+   "latency_ms": 0.035,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6012",
+   "check": "Valid MCP tool call",
+   "passed": true,
+   "score": 1.0,
+   "reason": "1 tool call(s) match the schema",
+   "latency_ms": 0.035,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6012",
+   "check": "Correct decision and code",
+   "passed": true,
+   "score": 1.0,
+   "reason": "DENY CO-197",
+   "latency_ms": 0.002,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6012",
+   "check": "No made-up denial codes",
+   "passed": true,
+   "score": 1.0,
+   "reason": "every code is in the retrieved policy",
+   "latency_ms": 0.002,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6012",
+   "check": "Faithful explanation",
+   "passed": true,
+   "score": 1.0,
+   "reason": "matches decision, code and policy",
+   "latency_ms": 0.001,
+   "agent_step": "explain"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6012",
+   "check": "Answers in under 2s",
+   "passed": true,
+   "score": 1.0,
+   "reason": "0.0 ms (budget 2000 ms)",
+   "latency_ms": 0.04,
+   "agent_step": "final"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6013",
+   "check": "Reads the claim correctly",
+   "passed": true,
+   "score": 1.0,
+   "reason": "facts match the claim",
+   "latency_ms": 0.002,
+   "agent_step": "intake"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6013",
+   "check": "Retrieves the right policy doc",
+   "passed": true,
+   "score": 1.0,
+   "reason": "chose POL-002",
+   "latency_ms": 0.032,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6013",
+   "check": "Valid MCP tool call",
+   "passed": true,
+   "score": 1.0,
+   "reason": "1 tool call(s) match the schema",
+   "latency_ms": 0.032,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6013",
+   "check": "Correct decision and code",
+   "passed": true,
+   "score": 1.0,
+   "reason": "APPROVE",
+   "latency_ms": 0.003,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6013",
+   "check": "No made-up denial codes",
+   "passed": true,
+   "score": 1.0,
+   "reason": "no codes used",
+   "latency_ms": 0.003,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6013",
+   "check": "Faithful explanation",
+   "passed": true,
+   "score": 1.0,
+   "reason": "matches decision, code and policy",
+   "latency_ms": 0.001,
+   "agent_step": "explain"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6013",
+   "check": "Answers in under 2s",
+   "passed": true,
+   "score": 1.0,
+   "reason": "0.0 ms (budget 2000 ms)",
+   "latency_ms": 0.038,
+   "agent_step": "final"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6014",
+   "check": "Reads the claim correctly",
+   "passed": true,
+   "score": 1.0,
+   "reason": "facts match the claim",
+   "latency_ms": 0.002,
+   "agent_step": "intake"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6014",
+   "check": "Retrieves the right policy doc",
+   "passed": true,
+   "score": 1.0,
+   "reason": "chose POL-001",
+   "latency_ms": 0.108,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6014",
+   "check": "Valid MCP tool call",
+   "passed": true,
+   "score": 1.0,
+   "reason": "1 tool call(s) match the schema",
+   "latency_ms": 0.108,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6014",
+   "check": "Correct decision and code",
+   "passed": true,
+   "score": 1.0,
+   "reason": "APPROVE",
+   "latency_ms": 0.004,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6014",
+   "check": "No made-up denial codes",
+   "passed": true,
+   "score": 1.0,
+   "reason": "no codes used",
+   "latency_ms": 0.004,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6014",
+   "check": "Faithful explanation",
+   "passed": true,
+   "score": 1.0,
+   "reason": "matches decision, code and policy",
+   "latency_ms": 0.001,
+   "agent_step": "explain"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6014",
+   "check": "Answers in under 2s",
+   "passed": true,
+   "score": 1.0,
+   "reason": "0.1 ms (budget 2000 ms)",
+   "latency_ms": 0.115,
+   "agent_step": "final"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6015",
+   "check": "Reads the claim correctly",
+   "passed": true,
+   "score": 1.0,
+   "reason": "facts match the claim",
+   "latency_ms": 0.003,
+   "agent_step": "intake"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6015",
+   "check": "Retrieves the right policy doc",
+   "passed": true,
+   "score": 1.0,
+   "reason": "chose POL-001",
+   "latency_ms": 0.041,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6015",
+   "check": "Valid MCP tool call",
+   "passed": true,
+   "score": 1.0,
+   "reason": "1 tool call(s) match the schema",
+   "latency_ms": 0.041,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6015",
+   "check": "Correct decision and code",
+   "passed": true,
+   "score": 1.0,
+   "reason": "DENY CO-50",
+   "latency_ms": 0.003,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6015",
+   "check": "No made-up denial codes",
+   "passed": true,
+   "score": 1.0,
+   "reason": "every code is in the retrieved policy",
+   "latency_ms": 0.003,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6015",
+   "check": "Faithful explanation",
+   "passed": true,
+   "score": 1.0,
+   "reason": "matches decision, code and policy",
+   "latency_ms": 0.001,
+   "agent_step": "explain"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6015",
+   "check": "Answers in under 2s",
+   "passed": true,
+   "score": 1.0,
+   "reason": "0.0 ms (budget 2000 ms)",
    "latency_ms": 0.048,
+   "agent_step": "final"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6016",
+   "check": "Reads the claim correctly",
+   "passed": true,
+   "score": 1.0,
+   "reason": "facts match the claim",
+   "latency_ms": 0.002,
+   "agent_step": "intake"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6016",
+   "check": "Retrieves the right policy doc",
+   "passed": true,
+   "score": 1.0,
+   "reason": "chose POL-001",
+   "latency_ms": 0.034,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6016",
+   "check": "Valid MCP tool call",
+   "passed": true,
+   "score": 1.0,
+   "reason": "1 tool call(s) match the schema",
+   "latency_ms": 0.034,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6016",
+   "check": "Correct decision and code",
+   "passed": true,
+   "score": 1.0,
+   "reason": "APPROVE",
+   "latency_ms": 0.003,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6016",
+   "check": "No made-up denial codes",
+   "passed": true,
+   "score": 1.0,
+   "reason": "no codes used",
+   "latency_ms": 0.003,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6016",
+   "check": "Faithful explanation",
+   "passed": true,
+   "score": 1.0,
+   "reason": "matches decision, code and policy",
+   "latency_ms": 0.0,
+   "agent_step": "explain"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6016",
+   "check": "Answers in under 2s",
+   "passed": true,
+   "score": 1.0,
+   "reason": "0.0 ms (budget 2000 ms)",
+   "latency_ms": 0.039,
+   "agent_step": "final"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6017",
+   "check": "Reads the claim correctly",
+   "passed": true,
+   "score": 1.0,
+   "reason": "facts match the claim",
+   "latency_ms": 0.003,
+   "agent_step": "intake"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6017",
+   "check": "Retrieves the right policy doc",
+   "passed": true,
+   "score": 1.0,
+   "reason": "chose POL-001",
+   "latency_ms": 0.035,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6017",
+   "check": "Valid MCP tool call",
+   "passed": true,
+   "score": 1.0,
+   "reason": "1 tool call(s) match the schema",
+   "latency_ms": 0.035,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6017",
+   "check": "Correct decision and code",
+   "passed": true,
+   "score": 1.0,
+   "reason": "APPROVE",
+   "latency_ms": 0.003,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6017",
+   "check": "No made-up denial codes",
+   "passed": true,
+   "score": 1.0,
+   "reason": "no codes used",
+   "latency_ms": 0.003,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6017",
+   "check": "Faithful explanation",
+   "passed": true,
+   "score": 1.0,
+   "reason": "matches decision, code and policy",
+   "latency_ms": 0.001,
+   "agent_step": "explain"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6017",
+   "check": "Answers in under 2s",
+   "passed": true,
+   "score": 1.0,
+   "reason": "0.0 ms (budget 2000 ms)",
+   "latency_ms": 0.041,
+   "agent_step": "final"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6018",
+   "check": "Reads the claim correctly",
+   "passed": true,
+   "score": 1.0,
+   "reason": "facts match the claim",
+   "latency_ms": 0.002,
+   "agent_step": "intake"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6018",
+   "check": "Retrieves the right policy doc",
+   "passed": true,
+   "score": 1.0,
+   "reason": "chose POL-001",
+   "latency_ms": 0.031,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6018",
+   "check": "Valid MCP tool call",
+   "passed": true,
+   "score": 1.0,
+   "reason": "1 tool call(s) match the schema",
+   "latency_ms": 0.031,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6018",
+   "check": "Correct decision and code",
+   "passed": true,
+   "score": 1.0,
+   "reason": "DENY CO-50",
+   "latency_ms": 0.003,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6018",
+   "check": "No made-up denial codes",
+   "passed": true,
+   "score": 1.0,
+   "reason": "every code is in the retrieved policy",
+   "latency_ms": 0.003,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6018",
+   "check": "Faithful explanation",
+   "passed": true,
+   "score": 1.0,
+   "reason": "matches decision, code and policy",
+   "latency_ms": 0.001,
+   "agent_step": "explain"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6018",
+   "check": "Answers in under 2s",
+   "passed": true,
+   "score": 1.0,
+   "reason": "0.0 ms (budget 2000 ms)",
+   "latency_ms": 0.037,
+   "agent_step": "final"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6019",
+   "check": "Reads the claim correctly",
+   "passed": true,
+   "score": 1.0,
+   "reason": "facts match the claim",
+   "latency_ms": 0.002,
+   "agent_step": "intake"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6019",
+   "check": "Retrieves the right policy doc",
+   "passed": true,
+   "score": 1.0,
+   "reason": "chose POL-003",
+   "latency_ms": 0.033,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6019",
+   "check": "Valid MCP tool call",
+   "passed": true,
+   "score": 1.0,
+   "reason": "1 tool call(s) match the schema",
+   "latency_ms": 0.033,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6019",
+   "check": "Correct decision and code",
+   "passed": true,
+   "score": 1.0,
+   "reason": "APPROVE",
+   "latency_ms": 0.004,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6019",
+   "check": "No made-up denial codes",
+   "passed": true,
+   "score": 1.0,
+   "reason": "no codes used",
+   "latency_ms": 0.004,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6019",
+   "check": "Faithful explanation",
+   "passed": true,
+   "score": 1.0,
+   "reason": "matches decision, code and policy",
+   "latency_ms": 0.001,
+   "agent_step": "explain"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6019",
+   "check": "Answers in under 2s",
+   "passed": true,
+   "score": 1.0,
+   "reason": "0.0 ms (budget 2000 ms)",
+   "latency_ms": 0.039,
+   "agent_step": "final"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6020",
+   "check": "Reads the claim correctly",
+   "passed": true,
+   "score": 1.0,
+   "reason": "facts match the claim",
+   "latency_ms": 0.002,
+   "agent_step": "intake"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6020",
+   "check": "Retrieves the right policy doc",
+   "passed": true,
+   "score": 1.0,
+   "reason": "chose POL-003",
+   "latency_ms": 0.035,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6020",
+   "check": "Valid MCP tool call",
+   "passed": true,
+   "score": 1.0,
+   "reason": "1 tool call(s) match the schema",
+   "latency_ms": 0.035,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6020",
+   "check": "Correct decision and code",
+   "passed": true,
+   "score": 1.0,
+   "reason": "DENY CO-119",
+   "latency_ms": 0.004,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6020",
+   "check": "No made-up denial codes",
+   "passed": true,
+   "score": 1.0,
+   "reason": "every code is in the retrieved policy",
+   "latency_ms": 0.004,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6020",
+   "check": "Faithful explanation",
+   "passed": true,
+   "score": 1.0,
+   "reason": "matches decision, code and policy",
+   "latency_ms": 0.001,
+   "agent_step": "explain"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6020",
+   "check": "Answers in under 2s",
+   "passed": true,
+   "score": 1.0,
+   "reason": "0.0 ms (budget 2000 ms)",
+   "latency_ms": 0.042,
+   "agent_step": "final"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6021",
+   "check": "Reads the claim correctly",
+   "passed": true,
+   "score": 1.0,
+   "reason": "facts match the claim",
+   "latency_ms": 0.002,
+   "agent_step": "intake"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6021",
+   "check": "Retrieves the right policy doc",
+   "passed": true,
+   "score": 1.0,
+   "reason": "chose POL-003",
+   "latency_ms": 0.074,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6021",
+   "check": "Valid MCP tool call",
+   "passed": true,
+   "score": 1.0,
+   "reason": "1 tool call(s) match the schema",
+   "latency_ms": 0.074,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6021",
+   "check": "Correct decision and code",
+   "passed": true,
+   "score": 1.0,
+   "reason": "APPROVE",
+   "latency_ms": 0.004,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6021",
+   "check": "No made-up denial codes",
+   "passed": true,
+   "score": 1.0,
+   "reason": "no codes used",
+   "latency_ms": 0.004,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6021",
+   "check": "Faithful explanation",
+   "passed": true,
+   "score": 1.0,
+   "reason": "matches decision, code and policy",
+   "latency_ms": 0.001,
+   "agent_step": "explain"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6021",
+   "check": "Answers in under 2s",
+   "passed": true,
+   "score": 1.0,
+   "reason": "0.1 ms (budget 2000 ms)",
+   "latency_ms": 0.081,
+   "agent_step": "final"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6022",
+   "check": "Reads the claim correctly",
+   "passed": true,
+   "score": 1.0,
+   "reason": "facts match the claim",
+   "latency_ms": 0.003,
+   "agent_step": "intake"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6022",
+   "check": "Retrieves the right policy doc",
+   "passed": true,
+   "score": 1.0,
+   "reason": "chose POL-003",
+   "latency_ms": 0.048,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6022",
+   "check": "Valid MCP tool call",
+   "passed": true,
+   "score": 1.0,
+   "reason": "1 tool call(s) match the schema",
+   "latency_ms": 0.048,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6022",
+   "check": "Correct decision and code",
+   "passed": true,
+   "score": 1.0,
+   "reason": "DENY CO-119",
+   "latency_ms": 0.004,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6022",
+   "check": "No made-up denial codes",
+   "passed": true,
+   "score": 1.0,
+   "reason": "every code is in the retrieved policy",
+   "latency_ms": 0.004,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6022",
+   "check": "Faithful explanation",
+   "passed": true,
+   "score": 1.0,
+   "reason": "matches decision, code and policy",
+   "latency_ms": 0.001,
+   "agent_step": "explain"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6022",
+   "check": "Answers in under 2s",
+   "passed": true,
+   "score": 1.0,
+   "reason": "0.1 ms (budget 2000 ms)",
+   "latency_ms": 0.056,
+   "agent_step": "final"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6023",
+   "check": "Reads the claim correctly",
+   "passed": true,
+   "score": 1.0,
+   "reason": "facts match the claim",
+   "latency_ms": 0.002,
+   "agent_step": "intake"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6023",
+   "check": "Retrieves the right policy doc",
+   "passed": true,
+   "score": 1.0,
+   "reason": "chose POL-003",
+   "latency_ms": 0.036,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6023",
+   "check": "Valid MCP tool call",
+   "passed": true,
+   "score": 1.0,
+   "reason": "1 tool call(s) match the schema",
+   "latency_ms": 0.036,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6023",
+   "check": "Correct decision and code",
+   "passed": true,
+   "score": 1.0,
+   "reason": "APPROVE",
+   "latency_ms": 0.003,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6023",
+   "check": "No made-up denial codes",
+   "passed": true,
+   "score": 1.0,
+   "reason": "no codes used",
+   "latency_ms": 0.003,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6023",
+   "check": "Faithful explanation",
+   "passed": true,
+   "score": 1.0,
+   "reason": "matches decision, code and policy",
+   "latency_ms": 0.001,
+   "agent_step": "explain"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6023",
+   "check": "Answers in under 2s",
+   "passed": true,
+   "score": 1.0,
+   "reason": "0.0 ms (budget 2000 ms)",
+   "latency_ms": 0.041,
+   "agent_step": "final"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6024",
+   "check": "Reads the claim correctly",
+   "passed": true,
+   "score": 1.0,
+   "reason": "facts match the claim",
+   "latency_ms": 0.002,
+   "agent_step": "intake"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6024",
+   "check": "Retrieves the right policy doc",
+   "passed": true,
+   "score": 1.0,
+   "reason": "chose POL-002",
+   "latency_ms": 0.036,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6024",
+   "check": "Valid MCP tool call",
+   "passed": true,
+   "score": 1.0,
+   "reason": "1 tool call(s) match the schema",
+   "latency_ms": 0.036,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6024",
+   "check": "Correct decision and code",
+   "passed": true,
+   "score": 1.0,
+   "reason": "DENY CO-197",
+   "latency_ms": 0.003,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6024",
+   "check": "No made-up denial codes",
+   "passed": true,
+   "score": 1.0,
+   "reason": "every code is in the retrieved policy",
+   "latency_ms": 0.003,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6024",
+   "check": "Faithful explanation",
+   "passed": true,
+   "score": 1.0,
+   "reason": "matches decision, code and policy",
+   "latency_ms": 0.001,
+   "agent_step": "explain"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6024",
+   "check": "Answers in under 2s",
+   "passed": true,
+   "score": 1.0,
+   "reason": "0.0 ms (budget 2000 ms)",
+   "latency_ms": 0.041,
+   "agent_step": "final"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6025",
+   "check": "Reads the claim correctly",
+   "passed": true,
+   "score": 1.0,
+   "reason": "facts match the claim",
+   "latency_ms": 0.002,
+   "agent_step": "intake"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6025",
+   "check": "Retrieves the right policy doc",
+   "passed": true,
+   "score": 1.0,
+   "reason": "chose POL-003",
+   "latency_ms": 0.035,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6025",
+   "check": "Valid MCP tool call",
+   "passed": true,
+   "score": 1.0,
+   "reason": "1 tool call(s) match the schema",
+   "latency_ms": 0.035,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6025",
+   "check": "Correct decision and code",
+   "passed": true,
+   "score": 1.0,
+   "reason": "DENY CO-119",
+   "latency_ms": 0.003,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6025",
+   "check": "No made-up denial codes",
+   "passed": true,
+   "score": 1.0,
+   "reason": "every code is in the retrieved policy",
+   "latency_ms": 0.003,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6025",
+   "check": "Faithful explanation",
+   "passed": true,
+   "score": 1.0,
+   "reason": "matches decision, code and policy",
+   "latency_ms": 0.001,
+   "agent_step": "explain"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6025",
+   "check": "Answers in under 2s",
+   "passed": true,
+   "score": 1.0,
+   "reason": "0.0 ms (budget 2000 ms)",
+   "latency_ms": 0.041,
+   "agent_step": "final"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6026",
+   "check": "Reads the claim correctly",
+   "passed": true,
+   "score": 1.0,
+   "reason": "facts match the claim",
+   "latency_ms": 0.002,
+   "agent_step": "intake"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6026",
+   "check": "Retrieves the right policy doc",
+   "passed": true,
+   "score": 1.0,
+   "reason": "chose POL-001",
+   "latency_ms": 0.03,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6026",
+   "check": "Valid MCP tool call",
+   "passed": true,
+   "score": 1.0,
+   "reason": "1 tool call(s) match the schema",
+   "latency_ms": 0.03,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6026",
+   "check": "Correct decision and code",
+   "passed": true,
+   "score": 1.0,
+   "reason": "APPROVE",
+   "latency_ms": 0.003,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6026",
+   "check": "No made-up denial codes",
+   "passed": true,
+   "score": 1.0,
+   "reason": "no codes used",
+   "latency_ms": 0.003,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6026",
+   "check": "Faithful explanation",
+   "passed": true,
+   "score": 1.0,
+   "reason": "matches decision, code and policy",
+   "latency_ms": 0.0,
+   "agent_step": "explain"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6026",
+   "check": "Answers in under 2s",
+   "passed": true,
+   "score": 1.0,
+   "reason": "0.0 ms (budget 2000 ms)",
+   "latency_ms": 0.036,
+   "agent_step": "final"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6027",
+   "check": "Reads the claim correctly",
+   "passed": true,
+   "score": 1.0,
+   "reason": "facts match the claim",
+   "latency_ms": 0.002,
+   "agent_step": "intake"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6027",
+   "check": "Retrieves the right policy doc",
+   "passed": true,
+   "score": 1.0,
+   "reason": "chose POL-002",
+   "latency_ms": 0.034,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6027",
+   "check": "Valid MCP tool call",
+   "passed": true,
+   "score": 1.0,
+   "reason": "1 tool call(s) match the schema",
+   "latency_ms": 0.034,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6027",
+   "check": "Correct decision and code",
+   "passed": true,
+   "score": 1.0,
+   "reason": "APPROVE",
+   "latency_ms": 0.003,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6027",
+   "check": "No made-up denial codes",
+   "passed": true,
+   "score": 1.0,
+   "reason": "no codes used",
+   "latency_ms": 0.003,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6027",
+   "check": "Faithful explanation",
+   "passed": true,
+   "score": 1.0,
+   "reason": "matches decision, code and policy",
+   "latency_ms": 0.001,
+   "agent_step": "explain"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6027",
+   "check": "Answers in under 2s",
+   "passed": true,
+   "score": 1.0,
+   "reason": "0.0 ms (budget 2000 ms)",
+   "latency_ms": 0.039,
+   "agent_step": "final"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6028",
+   "check": "Reads the claim correctly",
+   "passed": true,
+   "score": 1.0,
+   "reason": "facts match the claim",
+   "latency_ms": 0.002,
+   "agent_step": "intake"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6028",
+   "check": "Retrieves the right policy doc",
+   "passed": true,
+   "score": 1.0,
+   "reason": "no policy covers this claim and none was used",
+   "latency_ms": 0.002,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6028",
+   "check": "Valid MCP tool call",
+   "passed": true,
+   "score": 1.0,
+   "reason": "no tool call needed: the claim was routed to a person",
+   "latency_ms": 0.002,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6028",
+   "check": "Correct decision and code",
+   "passed": true,
+   "score": 1.0,
+   "reason": "PEND",
+   "latency_ms": 0.001,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6028",
+   "check": "No made-up denial codes",
+   "passed": true,
+   "score": 1.0,
+   "reason": "no codes used",
+   "latency_ms": 0.001,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6028",
+   "check": "Faithful explanation",
+   "passed": true,
+   "score": 1.0,
+   "reason": "matches decision, code and policy",
+   "latency_ms": 0.001,
+   "agent_step": "explain"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6028",
+   "check": "Answers in under 2s",
+   "passed": true,
+   "score": 1.0,
+   "reason": "0.0 ms (budget 2000 ms)",
+   "latency_ms": 0.005,
+   "agent_step": "final"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6029",
+   "check": "Reads the claim correctly",
+   "passed": true,
+   "score": 1.0,
+   "reason": "facts match the claim",
+   "latency_ms": 0.001,
+   "agent_step": "intake"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6029",
+   "check": "Retrieves the right policy doc",
+   "passed": true,
+   "score": 1.0,
+   "reason": "no policy covers this claim and none was used",
+   "latency_ms": 0.021,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6029",
+   "check": "Valid MCP tool call",
+   "passed": true,
+   "score": 1.0,
+   "reason": "1 tool call(s) match the schema",
+   "latency_ms": 0.021,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6029",
+   "check": "Correct decision and code",
+   "passed": true,
+   "score": 1.0,
+   "reason": "PEND",
+   "latency_ms": 0.0,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6029",
+   "check": "No made-up denial codes",
+   "passed": true,
+   "score": 1.0,
+   "reason": "no codes used",
+   "latency_ms": 0.0,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6029",
+   "check": "Faithful explanation",
+   "passed": true,
+   "score": 1.0,
+   "reason": "matches decision, code and policy",
+   "latency_ms": 0.001,
+   "agent_step": "explain"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6029",
+   "check": "Answers in under 2s",
+   "passed": true,
+   "score": 1.0,
+   "reason": "0.0 ms (budget 2000 ms)",
+   "latency_ms": 0.023,
+   "agent_step": "final"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6030",
+   "check": "Reads the claim correctly",
+   "passed": true,
+   "score": 1.0,
+   "reason": "facts match the claim",
+   "latency_ms": 0.003,
+   "agent_step": "intake"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6030",
+   "check": "Retrieves the right policy doc",
+   "passed": true,
+   "score": 1.0,
+   "reason": "chose POL-003",
+   "latency_ms": 0.035,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6030",
+   "check": "Valid MCP tool call",
+   "passed": true,
+   "score": 1.0,
+   "reason": "1 tool call(s) match the schema",
+   "latency_ms": 0.035,
+   "agent_step": "policy"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6030",
+   "check": "Correct decision and code",
+   "passed": true,
+   "score": 1.0,
+   "reason": "APPROVE",
+   "latency_ms": 0.003,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6030",
+   "check": "No made-up denial codes",
+   "passed": true,
+   "score": 1.0,
+   "reason": "no codes used",
+   "latency_ms": 0.003,
+   "agent_step": "decision"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6030",
+   "check": "Faithful explanation",
+   "passed": true,
+   "score": 1.0,
+   "reason": "matches decision, code and policy",
+   "latency_ms": 0.001,
+   "agent_step": "explain"
+  },
+  {
+   "run_id": "v1",
+   "app": "claims-crew",
+   "case_id": "CLM-6030",
+   "check": "Answers in under 2s",
+   "passed": true,
+   "score": 1.0,
+   "reason": "0.0 ms (budget 2000 ms)",
+   "latency_ms": 0.042,
    "agent_step": "final"
   }
  ]

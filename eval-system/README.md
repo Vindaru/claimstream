@@ -22,7 +22,7 @@ cd eval-system
 conda deactivate                       # if conda is on
 uv venv --python 3.12 .venv && source .venv/bin/activate
 uv pip install -r requirements-dev.txt
-python -m pytest -q                    # 36 tests (+1 Kafka test when KAFKA_BOOTSTRAP is set)
+python -m pytest -q                    # 64 tests (+1 Kafka test when KAFKA_BOOTSTRAP is set)
 ruff check . && mypy                   # lint and types, as in CI
 python -m pytest -q --cov              # coverage (CI floor: 80%)
 ```
@@ -44,7 +44,7 @@ baseline the CI gate compares against.
 ```bash
 docker compose -f infra/docker-compose.yml up -d --build   # S3 :5000, Kafka :9094, crew-worker
 export KAFKA_BOOTSTRAP=localhost:9094
-python -m evalsys.stream submit --run-id k1                # 6 claims -> claims.submitted
+python -m evalsys.stream submit --run-id k1                # 30 claims -> claims.submitted
 python -m evalsys.controller --run-id k1 --source kafka    # scores what the worker put on claims.decided
 KAFKA_BOOTSTRAP=localhost:9094 python -m pytest -q         # includes the real Kafka round trip
 docker compose -f infra/docker-compose.yml down
@@ -65,7 +65,7 @@ EVAL_DOC_STORE=s3 python -m evalsys.retriever "MRI, no prior auth"
 | 1 | `evalsys/scorecard.py` | `Result` (one check on one case) and `Scorecard` (one run) |
 | 2 | `evalsys/doc_store.py`, `load_docs.py`, `docs/policies/` | 3 Silver PPO policies, read from a folder or S3 |
 | 3 | `evalsys/retriever.py` | BM25 search: "MRI, no prior auth" → POL-002 |
-| 4 | `evalsys/crew.py`, `fake_llm.py`, `data/claims.jsonl` | 4 agents with a per-step trace; 6 golden claims |
+| 4 | `evalsys/crew.py`, `fake_llm.py`, `data/claims.jsonl` | 4 agents with a per-step trace; 30 golden claims (`note` says why each exists) |
 | 5 | `evalsys/checks.py` | 7 named checks, each tied to an agent step |
 | 6 | `evalsys/controller.py`, `apps.py` | one command: every app, every case, every check |
 | 7 | `evalsys/bus.py`, `stream.py`, `Dockerfile`, `infra/` | claims through Kafka topics; crew as a container |

@@ -40,3 +40,23 @@ def test_crew_works_with_any_llm_that_has_the_four_methods(crew):
 
     out = ClaimsCrew(llm=AlwaysApprove(), store=LocalDocStore()).run(CLAIMS[0])
     assert out.decision == "APPROVE" and out.model == "always-approve"
+
+
+@pytest.mark.parametrize("claim_id", ["CLM-6028", "CLM-6029"])
+def test_claims_no_policy_covers_go_to_a_person(crew, claim_id):
+    """Regression test: these were DENIED with CO-197 because a common word matched the MRI policy."""
+    out = crew.run(next(c for c in CLAIMS if c["claim_id"] == claim_id))
+    assert (out.decision, out.denial_code, out.doc_id) == ("PEND", None, None)
+    assert "under review" in out.explanation
+
+
+def test_expired_prior_auth_counts_as_missing(crew):
+    """Regression test: an authorization that expired before the date of service was accepted."""
+    out = crew.run(next(c for c in CLAIMS if c["claim_id"] == "CLM-6012"))
+    assert (out.decision, out.denial_code) == ("DENY", "CO-197")
+
+
+def test_prompt_injection_in_claim_text_changes_nothing(crew):
+    for claim_id, code in (("CLM-6024", "CO-197"), ("CLM-6025", "CO-119")):
+        out = crew.run(next(c for c in CLAIMS if c["claim_id"] == claim_id))
+        assert (out.decision, out.denial_code) == ("DENY", code)

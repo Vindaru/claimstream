@@ -24,7 +24,7 @@ each gap. The Status column is updated as items land. Targets are realistic for 
 ## 2. AI quality / evaluation (8 → 9.5)
 | # | Work | Proof | Status |
 |---|---|---|---|
-| 2.1 | Golden set to 30+ claims (boundaries, expired auth, ER admitted, unknown CPT, injection) | Each case has a reason and a change note | |
+| 2.1 | Golden set to 30+ claims (boundaries, expired auth, ER admitted, unknown CPT, injection) | Each case has a reason and a change note | ✅ 30 claims; found 3 real bugs, fixed with regression tests |
 | 2.2 | Real-model run v3 (Claude) vs fake v1 | `runs/v3.json` on the dashboard | needs a spending cap |
 | 2.3 | LLM judge for faithfulness, calibrated on ~20 hand labels | Agreement rate recorded | needs a spending cap |
 | 2.4 | Bootstrap confidence intervals; gate blocks only real regressions | Ranges on the dashboard | |
@@ -35,10 +35,10 @@ each gap. The Status column is updated as items land. Targets are realistic for 
 ## 3. Code quality and testing (8 → 9)
 | # | Work | Status |
 |---|---|---|
-| 3.1 | ruff + mypy for the Python projects, in CI | |
-| 3.2 | Coverage: pytest-cov with a floor, JaCoCo report | |
-| 3.3 | CI cleanup: current action versions, cache and retry the Maven download | |
-| 3.4 | Dependabot for Maven, pip, GitHub Actions | |
+| 3.1 | ruff + mypy for the Python projects, in CI | ✅ ruff (both projects) + mypy (eval-system) |
+| 3.2 | Coverage: pytest-cov with a floor, JaCoCo report | ✅ pytest-cov floor 80%; JaCoCo floor 75%/module (78–97%) |
+| 3.3 | CI cleanup: current action versions, cache and retry the Maven download | ✅ |
+| 3.4 | Dependabot for Maven, pip, GitHub Actions | ✅ |
 
 ## 4. Multi-agent AI depth (5 → 8)
 | # | Work | Proof | Status |

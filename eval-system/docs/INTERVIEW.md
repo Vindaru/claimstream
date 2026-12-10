@@ -38,10 +38,11 @@ claim ─► Kafka claims.submitted ─► crew worker: Intake → Policy(RAG, S
 score model behaviour on realistic cases, give partial credit (a 0.5 for right decision, wrong code;
 reciprocal rank for retrieval), and compare versions over time.
 
-**Six test claims is tiny. Is the result meaningful?** Not statistically. It proves the pipeline;
-the golden set should grow to hundreds of claims (one approve and one deny per policy rule, plus
-edge cases from production errors), and a regression should be judged with a confidence interval,
-not a single pass rate.
+**Is the golden set big enough?** Six claims proved the pipeline. Growing it to 30 (boundaries,
+expired auth, ER admission, injection, uncovered services) found three real bugs on the first run:
+uncovered claims were *denied* on a coincidental keyword match, an expired prior auth was *approved*,
+and an admitted ER visit was *denied*. Each fix has a regression test. It should keep growing from
+production errors, and regressions should be judged with confidence intervals, not single pass rates.
 
 **How would you score faithfulness with a real LLM?** Keep the rule-based check as a cheap first
 gate, and add an LLM-as-judge (for example DeepEval GEval, already used in claims-copilot) that
