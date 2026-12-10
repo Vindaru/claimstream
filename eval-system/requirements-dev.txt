@@ -1,0 +1,5 @@
+# Development and CI tools on top of the runtime requirements.
+-r requirements.txt
+ruff==0.14.10              # lint + import order (rules in ruff.toml)
+mypy==1.19.1               # type checks (settings in pyproject.toml)
+pytest-cov==7.0.0          # coverage, with a floor in CI

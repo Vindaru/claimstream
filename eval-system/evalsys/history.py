@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import subprocess
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from evalsys.scorecard import Result, Scorecard
@@ -33,7 +33,7 @@ class RunStore:
         self.folder.mkdir(parents=True, exist_ok=True)
         path = self.folder / f"{card.run_id}.json"
         record = {"run_id": card.run_id, "model": model, "git_sha": _git_sha(),
-                  "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                  "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
                   "headline": headline, "results": card.to_rows()}
         path.write_text(json.dumps(record, indent=1) + "\n")
         return path

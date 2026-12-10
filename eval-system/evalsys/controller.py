@@ -11,8 +11,7 @@ from __future__ import annotations
 import argparse
 import os
 import statistics
-from pathlib import Path
-from typing import Iterable
+from collections.abc import Iterable
 
 from evalsys import apps
 from evalsys.checks import CHECKS, run_checks
@@ -21,7 +20,7 @@ from evalsys.scorecard import Scorecard
 
 
 def run_apps(cases: list[dict], app_names: Iterable[str], model: str) -> list[tuple[str, dict, CrewOutput]]:
-    outputs = []
+    outputs: list[tuple[str, dict, CrewOutput]] = []
     for app in app_names:
         crew = apps.build(app, model)
         outputs.extend((app, case, crew.run(case)) for case in cases)

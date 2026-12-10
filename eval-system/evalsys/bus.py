@@ -11,7 +11,7 @@ import json
 import os
 import time
 from collections import defaultdict
-from typing import Iterator
+from collections.abc import Iterator
 
 SUBMITTED = "claims.submitted"
 DECIDED = "claims.decided"

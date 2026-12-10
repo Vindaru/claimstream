@@ -21,8 +21,10 @@ claim ─► Kafka claims.submitted ─► crew: Intake → Policy (RAG over S3 
 cd eval-system
 conda deactivate                       # if conda is on
 uv venv --python 3.12 .venv && source .venv/bin/activate
-uv pip install -r requirements.txt
+uv pip install -r requirements-dev.txt
 python -m pytest -q                    # 36 tests (+1 Kafka test when KAFKA_BOOTSTRAP is set)
+ruff check . && mypy                   # lint and types, as in CI
+python -m pytest -q --cov              # coverage (CI floor: 80%)
 ```
 
 ## The main commands

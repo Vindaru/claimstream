@@ -48,7 +48,7 @@ class CrewOutput:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, data: dict) -> "CrewOutput":
+    def from_dict(cls, data: dict) -> CrewOutput:
         return cls(**{**data, "trace": [StepRecord(**s) for s in data["trace"]]})
 
 

@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import html
-import json
 from pathlib import Path
 
 from evalsys.checks import CHECKS
@@ -46,11 +45,14 @@ def _tiles(runs: list[dict]) -> str:
 
     acc_d, acc_g = pct_delta("accuracy")
     fai_d = f"{cur['faithfulness'] - prev['faithfulness']:+.2f} {base}" if prev else ""
-    fai_g = None if not prev or cur["faithfulness"] == prev["faithfulness"] else cur["faithfulness"] > prev["faithfulness"]
+    fai_g = None
+    if prev and cur["faithfulness"] != prev["faithfulness"]:
+        fai_g = cur["faithfulness"] > prev["faithfulness"]
     lat_g = cur["latency_p95_ms"] <= 2000
     return "".join([
         _tile("Accuracy", f"{cur['accuracy']:.0%}", acc_d, acc_g, "decision and denial code both right"),
-        _tile("Faithfulness", f"{cur['faithfulness']:.2f}", fai_d, fai_g, "member message matches decision, code, policy"),
+        _tile("Faithfulness", f"{cur['faithfulness']:.2f}", fai_d, fai_g,
+              "member message matches decision, code, policy"),
         _tile("Latency p95", f"{cur['latency_p95_ms']:.1f} ms", "within 2 s budget" if lat_g else "over 2 s budget",
               lat_g, "whole crew, per claim"),
     ])
@@ -62,7 +64,10 @@ def _step_chart(runs: list[dict]) -> str:
     pw, ph = W - left - right, H - top - bottom
     group_w = pw / len(STEPS)
     bar_w = min(36, (group_w - 24) / len(runs))
-    y = lambda v: top + ph * (1 - v)
+
+    def y(v: float) -> float:
+        return top + ph * (1 - v)
+
     parts = [f'<svg viewBox="0 0 {W} {H}" role="img" aria-labelledby="chart-title" class="chart">']
     for t in (0, 0.25, 0.5, 0.75, 1.0):
         parts.append(f'<line class="grid" x1="{left}" x2="{W - right}" y1="{y(t):.1f}" y2="{y(t):.1f}"/>'

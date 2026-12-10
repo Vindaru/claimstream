@@ -8,8 +8,9 @@ The names are the ones on the dashboard. Add a check = write a function + one li
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable
+from typing import Any
 
 from evalsys.crew import CrewOutput
 from evalsys.scorecard import Result
@@ -17,13 +18,23 @@ from evalsys.scorecard import Result
 CODE_PATTERN = re.compile(r"\bCO-\d+\b")
 LATENCY_BUDGET_MS = 2000.0
 
-# MCP-style tool registry: the tools the crew may call and the JSON schema of their arguments.
-TOOL_SCHEMAS = {
-    "search_policy": {
-        "required": {"query": str},
-        "optional": {"top_k": int},
-        "rules": {"query": lambda v: bool(v.strip()), "top_k": lambda v: 1 <= v <= 10},
-    },
+
+
+@dataclass(frozen=True)
+class ToolSchema:
+    """The arguments one tool accepts: name -> type, plus value rules (MCP-style input schema)."""
+    required: dict[str, type]
+    optional: dict[str, type]
+    rules: dict[str, Callable[[Any], bool]]
+
+
+# The tools the crew may call. A call to anything else, or with other arguments, fails the check.
+TOOL_SCHEMAS: dict[str, ToolSchema] = {
+    "search_policy": ToolSchema(
+        required={"query": str},
+        optional={"top_k": int},
+        rules={"query": lambda v: bool(v.strip()), "top_k": lambda v: 1 <= v <= 10},
+    ),
 }
 
 
@@ -71,18 +82,18 @@ def valid_tool_call(case: dict, out: CrewOutput):
     if not calls:
         return False, 0.0, "no tool call: the policy agent never searched"
     for call in calls:
-        schema = TOOL_SCHEMAS.get(call.get("tool"))
+        schema = TOOL_SCHEMAS.get(str(call.get("tool")))
         if schema is None:
             return False, 0.0, f"unknown tool {call.get('tool')!r}"
         args = call.get("arguments", {})
-        allowed = {**schema["required"], **schema["optional"]}
-        for key, typ in schema["required"].items():
+        allowed = {**schema.required, **schema.optional}
+        for key in schema.required:
             if key not in args:
                 return False, 0.0, f"{call['tool']}: missing argument {key!r}"
         for key, value in args.items():
             if key not in allowed:
                 return False, 0.0, f"{call['tool']}: unexpected argument {key!r}"
-            if not isinstance(value, allowed[key]) or not schema["rules"].get(key, lambda v: True)(value):
+            if not isinstance(value, allowed[key]) or not schema.rules.get(key, lambda v: True)(value):
                 return False, 0.0, f"{call['tool']}: bad value for {key!r}: {value!r}"
     return True, 1.0, f"{len(calls)} tool call(s) match the schema"
 
@@ -119,7 +130,7 @@ def faithful_explanation(case: dict, out: CrewOutput):
         "decision": ("approved" in text) == (out.decision == "APPROVE")
                     and ("denied" in text) == (out.decision == "DENY"),
         "code": out.denial_code is None or out.denial_code.lower() in text,
-        "policy": bool(out.doc_id) and out.doc_id.lower() in text,
+        "policy": out.doc_id is not None and out.doc_id.lower() in text,
     }
     score = sum(facts.values()) / len(facts)
     missing = [k for k, ok in facts.items() if not ok]

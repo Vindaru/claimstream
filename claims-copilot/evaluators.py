@@ -38,7 +38,8 @@ def must_mention(*, output, expected_output, **kwargs):
 def must_not_say(*, output, expected_output, **kwargs):
     # Words in CAPS (status and reason codes) must match exactly; other words ignore case.
     answer = output["answer"]
-    found = [w for w in expected_output["must_not_say"] if (w in answer if w.isupper() else w.lower() in answer.lower())]
+    found = [w for w in expected_output["must_not_say"]
+             if (w in answer if w.isupper() else w.lower() in answer.lower())]
     return Evaluation(name="must_not_say", value=0.0 if found else 1.0,
                       comment=f"said {found}" if found else "clean")
 

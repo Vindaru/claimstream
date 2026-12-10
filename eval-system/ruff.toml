@@ -1,0 +1,9 @@
+# Lint rules: pyflakes/pycodestyle errors, import order, bugbear, modern syntax, simplifications.
+line-length = 120
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+
+[lint.per-file-ignores]
+"evalsys/dashboard.py" = ["E501"]   # the inline CSS block is kept one rule per line

@@ -8,8 +8,8 @@ import os
 import subprocess
 import sys
 
-from claimstream_facts import MEMBERS
 from claims_agent import get_member_benefits
+from claimstream_facts import MEMBERS
 from tracing import mask_phi
 
 LEAKS = ["Maria", "Lopez", "James", "Chen", "M-1001", "M-2002", "1985-03-14", "1979-11-02"]

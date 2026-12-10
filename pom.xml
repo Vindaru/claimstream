@@ -32,6 +32,8 @@
     <properties>
         <java.version>21</java.version>
         <checkstyle.version>10.26.1</checkstyle.version>
+        <jacoco.version>0.8.13</jacoco.version>
+        <jacoco.line.minimum>0.75</jacoco.line.minimum>
         <!-- 1.21.4+ speaks the newer Docker API that Docker Engine 29 / recent Docker Desktop require. -->
         <testcontainers.version>1.21.4</testcontainers.version>
     </properties>
@@ -64,6 +66,51 @@
                         <goals>
                             <goal>check</goal>
                         </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!-- Test coverage: the agent records during unit + integration tests, the report lands in
+                 each module's target/site/jacoco/ (index.html, jacoco.xml) during 'verify'. -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco.version}</version>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                    <!-- Floor: each module keeps at least 75% line coverage (modules today: 78-97%). -->
+                    <execution>
+                        <id>check</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <rule>
+                                    <element>BUNDLE</element>
+                                    <limits>
+                                        <limit>
+                                            <counter>LINE</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>${jacoco.line.minimum}</minimum>
+                                        </limit>
+                                    </limits>
+                                </rule>
+                            </rules>
+                        </configuration>
                     </execution>
                 </executions>
             </plugin>

@@ -1,7 +1,8 @@
 from evalsys import dashboard
 from evalsys.controller import evaluate, headline, run_apps
 from evalsys.crew import load_claims
-from evalsys.gate import gate, main as gate_main
+from evalsys.gate import gate
+from evalsys.gate import main as gate_main
 from evalsys.history import RunStore
 
 CASES = load_claims()

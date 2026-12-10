@@ -3,3 +3,6 @@ __pycache__/
 .pytest_cache/
 reports/
 runs/ci*.json
+.coverage
+.mypy_cache/
+.ruff_cache/

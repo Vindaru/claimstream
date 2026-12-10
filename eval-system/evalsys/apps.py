@@ -5,7 +5,7 @@ FakeLLM methods. Adding one is one line here; the controller and the checks do n
 """
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 from evalsys.crew import ClaimsCrew
 from evalsys.fake_llm import FakeLLM, FakeLLMv2

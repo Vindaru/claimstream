@@ -1,0 +1,11 @@
+# Lint rules: pyflakes/pycodestyle errors, import order, bugbear, modern syntax, simplifications.
+line-length = 120
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+
+[lint.per-file-ignores]
+# Test data: one claim, member or golden case per line reads better than wrapped strings.
+"claimstream_facts.py" = ["E501"]
+"build_golden_set.py" = ["E501"]

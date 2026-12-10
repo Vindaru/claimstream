@@ -41,6 +41,14 @@ jobs:
       - name: Build the Adjudication Service image
         run: docker build -f adjudication-service/Dockerfile -t claimstream/adjudication-service:ci .
 
+      - name: Upload coverage reports (JaCoCo)
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: java-coverage
+          path: "*/target/site/jacoco/"
+          if-no-files-found: ignore
+
   copilot-evals:
     # Claims Copilot: offline tests and the golden-set eval against the free rule-based fake (no API keys, $0).
     runs-on: ubuntu-latest
@@ -57,7 +65,10 @@ jobs:
           cache-dependency-path: claims-copilot/requirements.txt
 
       - name: Install
-        run: pip install -r requirements.txt
+        run: pip install -r requirements.txt ruff==0.14.10
+
+      - name: Lint (ruff)
+        run: ruff check .
 
       - name: Unit tests (PHI masking, trace shape)
         run: python -m pytest -q

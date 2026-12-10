@@ -4,16 +4,15 @@
 """
 from __future__ import annotations
 
+import contextlib
 import os
 
 from evalsys.doc_store import DEFAULT_BUCKET, LocalDocStore, S3DocStore
 
 
 def load(store: S3DocStore, source: LocalDocStore) -> list[str]:
-    try:
+    with contextlib.suppress(store.s3.exceptions.BucketAlreadyOwnedByYou):
         store.s3.create_bucket(Bucket=store.bucket)
-    except store.s3.exceptions.BucketAlreadyOwnedByYou:
-        pass
     ids = source.list_ids()
     for doc_id in ids:
         store.s3.put_object(Bucket=store.bucket, Key=f"policies/{doc_id}.md",
