@@ -44,6 +44,8 @@ class InMemoryBus:
 
 
 class KafkaBus:
+    STARTUP_TIMEOUT = 30.0
+
     def __init__(self, bootstrap: str | None = None) -> None:
         from confluent_kafka import Producer
 
@@ -79,13 +81,21 @@ class KafkaBus:
 
         consumer = Consumer({"bootstrap.servers": self.bootstrap, "group.id": group,
                              "auto.offset.reset": "earliest", "enable.auto.commit": False})
-        consumer.subscribe([topic])
-        seen, last = 0, time.monotonic()
+        # The idle clock starts when partitions are assigned: joining a group on a fresh broker
+        # can take several seconds, and that wait must not count as "no more messages".
+        assigned: list[bool] = []
+        consumer.subscribe([topic], on_assign=lambda c, parts: assigned.append(True))
+        seen, last, started = 0, time.monotonic(), time.monotonic()
         try:
             while max_messages is None or seen < max_messages:
                 msg = consumer.poll(0.5)
                 if msg is None:
-                    if idle_timeout and time.monotonic() - last > idle_timeout:
+                    if not assigned:
+                        last = time.monotonic()
+                        if idle_timeout and last - started > self.STARTUP_TIMEOUT:
+                            raise TimeoutError(f"no partitions assigned for {topic} after "
+                                               f"{self.STARTUP_TIMEOUT:.0f}s: is Kafka up at {self.bootstrap}?")
+                    elif idle_timeout and time.monotonic() - last > idle_timeout:
                         return
                     continue
                 if msg.error():
