@@ -1,0 +1,8 @@
+# eval-system local infrastructure. $0: everything runs on your machine.
+#   docker compose -f infra/docker-compose.yml up -d
+services:
+  # Local S3 (moto server). Same API as AWS S3, no account, no bill.
+  s3:
+    image: motoserver/moto:5.1.16
+    ports:
+      - "5000:5000"

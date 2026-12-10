@@ -1,0 +1,4 @@
+# eval-system: the evaluation controller for ClaimStream. Python 3.12.
+boto3==1.40.70             # S3 client (real AWS or local S3)
+moto[server]==5.1.16       # fake S3: in-process for tests, a server on :5000 for local runs
+pytest==9.2.0
