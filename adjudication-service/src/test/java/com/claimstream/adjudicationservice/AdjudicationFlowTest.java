@@ -20,12 +20,9 @@ import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.KafkaContainer;
 
 /**
@@ -33,19 +30,14 @@ import org.testcontainers.kafka.KafkaContainer;
  * verdict event out. Then the three things that go wrong in real life: the same event twice, an event that
  * breaks a rule, and a message that isn't even JSON.
  */
-@Testcontainers
 @SpringBootTest
+@Import(TestcontainersConfiguration.class)
 class AdjudicationFlowTest {
 
-    @Container
-    @ServiceConnection
-    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
-
-    @Container
-    @ServiceConnection
-    static KafkaContainer kafka = new KafkaContainer("apache/kafka:3.9.1");
-
     private static final Duration WAIT = Duration.ofSeconds(30);
+
+    @Autowired
+    private KafkaContainer kafka;
 
     @Autowired
     private KafkaTemplate<String, String> producer;
@@ -122,7 +114,7 @@ class AdjudicationFlowTest {
                 List.of(new ClaimReceived.Line(1, "99213", new BigDecimal("150.00"))));
     }
 
-    private static ConsumerRecord<String, String> readUntilFound(String topic, String text) {
+    private ConsumerRecord<String, String> readUntilFound(String topic, String text) {
         Map<String, Object> config = Map.of(
                 ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers(),
                 ConsumerConfig.GROUP_ID_CONFIG, "test-" + UUID.randomUUID(),
