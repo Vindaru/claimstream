@@ -1,0 +1,29 @@
+# Weekly dependency update PRs, grouped so each ecosystem opens at most one PR a week.
+# Every update PR runs the full CI and the eval gate before it can merge.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule: {interval: weekly, day: monday}
+    groups:
+      maven: {patterns: ["*"]}
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: pip
+    directories: [/eval-system, /claims-copilot]
+    schedule: {interval: weekly, day: monday}
+    groups:
+      python: {patterns: ["*"]}
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly, day: monday}
+    groups:
+      actions: {patterns: ["*"]}
+
+  - package-ecosystem: docker
+    directories: [/intake-service, /adjudication-service, /eval-system]
+    schedule: {interval: weekly, day: monday}
+    groups:
+      docker: {patterns: ["*"]}
