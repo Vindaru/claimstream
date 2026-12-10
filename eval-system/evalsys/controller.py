@@ -9,7 +9,9 @@ outputs read from Kafka instead. Either way, evaluate() scores every output with
 from __future__ import annotations
 
 import argparse
+import os
 import statistics
+from pathlib import Path
 from typing import Iterable
 
 from evalsys import apps
@@ -77,6 +79,8 @@ def main(argv: list[str] | None = None) -> Scorecard:
     p.add_argument("--model", default=apps.DEFAULT_MODEL)
     p.add_argument("--source", choices=["direct", "kafka"], default="direct",
                    help="direct: call the apps here; kafka: score what the crew wrote to claims.decided")
+    p.add_argument("--save", action="store_true", help="save the run to runs/<run-id>.json")
+    p.add_argument("--compare-to", metavar="RUN_ID", help="compare with a saved run and list regressions")
     args = p.parse_args(argv)
 
     cases = load_claims()
@@ -92,6 +96,14 @@ def main(argv: list[str] | None = None) -> Scorecard:
         outputs = run_apps(cases, args.app or list(apps.APPS), args.model)
     card = evaluate(args.run_id, outputs)
     print_report(card, args.model)
+
+    from evalsys.history import RunStore, compare, print_comparison
+
+    store = RunStore()
+    if args.save:
+        print(f"\n  saved {os.path.relpath(store.save(card, args.model, headline(card)))}")
+    if args.compare_to:
+        print_comparison(compare(store.load(args.compare_to)[1], card))
     return card
 
 

@@ -1,0 +1,33 @@
+from evalsys.controller import evaluate, headline, run_apps
+from evalsys.crew import load_claims
+from evalsys.history import RunStore, compare
+
+CASES = load_claims()
+
+
+def run(run_id, model):
+    return evaluate(run_id, run_apps(CASES, ["claims-crew"], model))
+
+
+def test_save_and_load_round_trip(tmp_path):
+    card = run("v1", "fake-llm-v1")
+    store = RunStore(tmp_path)
+    store.save(card, "fake-llm-v1", headline(card))
+    record, loaded = store.load("v1")
+    assert record["model"] == "fake-llm-v1" and record["headline"]["accuracy"] == 1.0
+    assert loaded.results == card.results
+    assert [r["run_id"] for r in store.list_runs()] == ["v1"]
+
+
+def test_v2_regressions_are_caught_and_located():
+    cmp = compare(run("v1", "fake-llm-v1"), run("v2", "fake-llm-v2"))
+    assert not cmp.ok
+    assert set(cmp.regressions) == {"No made-up denial codes", "Correct decision and code", "Faithful explanation"}
+    made_up = [r for r in cmp.newly_failing if r.check == "No made-up denial codes"]
+    assert [(r.case_id, r.agent_step) for r in made_up] == [("CLM-6003", "decision")]
+    assert cmp.checks["Retrieves the right policy doc"] == (1.0, 1.0)      # retrieval did not break
+    assert cmp.steps["explain"][1] < cmp.steps["explain"][0]
+
+
+def test_same_model_twice_is_ok():
+    assert compare(run("a", "fake-llm-v1"), run("b", "fake-llm-v1")).ok

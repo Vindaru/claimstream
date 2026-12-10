@@ -8,10 +8,13 @@ from __future__ import annotations
 from typing import Callable
 
 from evalsys.crew import ClaimsCrew
-from evalsys.fake_llm import FakeLLM
+from evalsys.fake_llm import FakeLLM, FakeLLMv2
 
 MODELS: dict[str, Callable[[], object]] = {
-    "fake-llm-v1": FakeLLM,
+    "fake-llm-v1": FakeLLM,      # base model
+    "fake-llm-v2": FakeLLMv2,    # new version with planted regressions
+    # A real or fine-tuned model plugs in here, e.g. "tuned-v1": lambda: MyTunedModel(endpoint=...).
+    # Run it with --model tuned-v1 and compare against the base run: same checks, same report.
 }
 
 APPS: dict[str, Callable[[object], ClaimsCrew]] = {

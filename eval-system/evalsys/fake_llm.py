@@ -62,3 +62,25 @@ class FakeLLM:
                     f"{decision['rule']} under policy {doc_id}.")
         return (f"Claim {facts['claim_id']} for your {facts['service']} is denied with code "
                 f"{decision['denial_code']} because {decision['rule']} (policy {doc_id}).")
+
+
+class FakeLLMv2(FakeLLM):
+    """A "new prompt version" with two realistic regressions planted on purpose (Step 8 demo):
+
+    1. Friendlier, shorter member messages that no longer cite the policy (hurts faithfulness).
+    2. A "smarter" code lookup that answers non-emergency ER denials from memory with CO-4,
+       a real-looking code that is NOT in POL-001 (a made-up denial code).
+    The eval system has to catch both, and say which agent step broke.
+    """
+    name = "fake-llm-v2"
+
+    def decide(self, facts: dict, policy_text: str) -> dict:
+        decided = super().decide(facts, policy_text)
+        if decided["rule"] == "the visit was not an emergency":
+            decided = {**decided, "denial_code": "CO-4"}
+        return decided
+
+    def explain(self, facts: dict, decision: dict, doc_id: str) -> str:
+        if decision["decision"] == "APPROVE":
+            return f"Good news! Your {facts['service']} is approved."
+        return f"Sorry, your {facts['service']} is denied ({decision['denial_code']}): {decision['rule']}."
