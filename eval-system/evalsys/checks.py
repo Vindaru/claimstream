@@ -171,6 +171,11 @@ CHECKS: list[Check] = [
 ]
 
 
+# Checks where ONE newly failing case blocks a release: a wrong decision, an invented code or a bad tool
+# call reaches a member or a system. Other checks block only on a statistically real drop (plan 2.4).
+SAFETY_CHECKS = frozenset({"Correct decision and code", "No made-up denial codes", "Valid MCP tool call"})
+
+
 def run_checks(case: dict, out: CrewOutput, run_id: str, app: str,
                checks: list[Check] = CHECKS) -> list[Result]:
     results = []

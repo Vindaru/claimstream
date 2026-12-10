@@ -14,6 +14,7 @@ from pathlib import Path
 
 from evalsys.checks import CHECKS
 from evalsys.history import RunStore
+from evalsys.stats import wilson
 
 OUT = Path(__file__).resolve().parent.parent / "reports" / "dashboard.html"
 STEPS = ["intake", "policy", "decision", "explain", "final"]
@@ -118,8 +119,10 @@ def _checks_table(runs: list[dict]) -> str:
             status = "pass" if ok == len(res) else "fail"
             label = "PASS" if status == "pass" else "FAIL"
             icon = "✓" if status == "pass" else "✗"
+            low, high = wilson(ok, len(res))
             cells.append(f"<td><span class='badge {status}'><b>{icon}</b> {label}</span> "
-                         f"<span class='muted num'>{ok}/{len(res)}</span></td>")
+                         f"<span class='num'>{ok}/{len(res)}</span> "
+                         f"<span class='muted num' title='95% confidence interval'>{low:.0%}–{high:.0%}</span></td>")
         rows.append(f"<tr><td>{_esc(check.name)}</td><td class='muted'>{check.agent_step}</td>{''.join(cells)}</tr>")
     return (f"<table class='data'><thead><tr><th>check</th><th>step</th>{head}</tr></thead>"
             f"<tbody>{''.join(rows)}</tbody></table>")
@@ -202,7 +205,8 @@ def render(runs: list[dict]) -> str:
 <p class="muted" style="margin:0">Average check score (0 to 1) for each agent step; "final" covers the whole crew.</p>
 <div class="legend">{_legend(runs)}</div>{_step_chart(runs)}
 <details><summary>Show as table</summary>{_step_table(runs)}</details></div>
-<div class="card"><h2>Checks</h2><p class="muted" style="margin:0 0 8px">PASS means every test claim passed.</p>
+<div class="card"><h2>Checks</h2><p class="muted" style="margin:0 0 8px">PASS means every test claim passed.
+The range is the 95% confidence interval for the true pass rate, given how many claims were tested.</p>
 {_checks_table(runs)}</div>
 <div class="card"><h2>Failures in {_esc(latest['run_id'])}</h2>{_failures(latest)}</div>
 </div><div id="tip" role="tooltip"></div></div><script>{JS}</script></body></html>

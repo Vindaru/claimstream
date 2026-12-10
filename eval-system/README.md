@@ -36,6 +36,10 @@ python -m evalsys.gate --baseline v1                                       # exi
 python -m evalsys.dashboard --runs v1 v2 && open reports/dashboard.html
 ```
 
+The report shows a 95% confidence interval per check (30/30 means "at least ~89%"). The gate blocks
+on any new failure of a safety check (decision, made-up codes, tool calls) and on any other drop
+whose paired-bootstrap interval is entirely below zero; smaller drops are warnings.
+
 Add `--save` to the controller to store a run in `runs/<run-id>.json`. `runs/v1.json` is the
 baseline the CI gate compares against.
 

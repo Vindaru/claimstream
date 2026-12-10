@@ -27,7 +27,7 @@ each gap. The Status column is updated as items land. Targets are realistic for 
 | 2.1 | Golden set to 30+ claims (boundaries, expired auth, ER admitted, unknown CPT, injection) | Each case has a reason and a change note | ✅ 30 claims; found 3 real bugs, fixed with regression tests |
 | 2.2 | Real-model run v3 (Claude) vs fake v1 | `runs/v3.json` on the dashboard | needs a spending cap |
 | 2.3 | LLM judge for faithfulness, calibrated on ~20 hand labels | Agreement rate recorded | needs a spending cap |
-| 2.4 | Bootstrap confidence intervals; gate blocks only real regressions | Ranges on the dashboard | |
+| 2.4 | Bootstrap confidence intervals; gate blocks only real regressions | Ranges on the dashboard | ✅ Wilson ranges per check; paired bootstrap per change; safety checks block on any new failure |
 | 2.5 | Retrieval metrics: recall@k, MRR over many questions | Report table | |
 | 2.6 | Cost and token checks per run | New check + tile | |
 | 2.7 | Online eval: score a sample of live `claims.decided`, alert on drops | Demo alert | |

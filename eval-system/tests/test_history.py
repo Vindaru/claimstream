@@ -33,3 +33,15 @@ def test_v2_regressions_are_caught_and_located():
 
 def test_same_model_twice_is_ok():
     assert compare(run("a", "fake-llm-v1"), run("b", "fake-llm-v1")).ok
+
+
+def test_one_new_failure_blocks_on_a_safety_check_but_only_warns_on_a_quality_check():
+    v1 = run("a", "fake-llm-v1")
+    flipped = run("b", "fake-llm-v1")
+    for i, r in enumerate(flipped.results):     # break exactly one case on two checks
+        if r.case_id == "CLM-6001" and r.check in ("Correct decision and code", "Faithful explanation"):
+            flipped.results[i] = r.__class__(**{**r.__dict__, "passed": False, "score": 0.0})
+    cmp = compare(v1, flipped)
+    assert cmp.regressions == ["Correct decision and code"]      # safety: one wrong decision blocks
+    assert cmp.warnings == ["Faithful explanation"]              # quality: 1 in 30 is within noise
+    assert not cmp.ok

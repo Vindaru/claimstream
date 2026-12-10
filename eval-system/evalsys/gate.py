@@ -5,7 +5,9 @@
 
 Two rules, both must hold:
   1. Floors: every check meets its minimum pass rate (safety checks must be 100%).
-  2. No regressions: no check's pass rate is lower than in the baseline run.
+  2. No regressions vs the baseline run: a safety check (decision, made-up codes, tool calls) may not
+     gain a single new failure; any other check may not drop by more than noise (paired bootstrap,
+     95% interval entirely below zero). Smaller drops are reported as warnings.
 Exit code 0 = merge allowed, 1 = blocked. On GitHub Actions it also writes a job summary.
 """
 from __future__ import annotations

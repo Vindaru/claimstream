@@ -17,6 +17,7 @@ from evalsys import apps
 from evalsys.checks import CHECKS, run_checks
 from evalsys.crew import CrewOutput, load_claims
 from evalsys.scorecard import Scorecard
+from evalsys.stats import wilson
 
 
 def run_apps(cases: list[dict], app_names: Iterable[str], model: str) -> list[tuple[str, dict, CrewOutput]]:
@@ -62,7 +63,9 @@ def print_report(card: Scorecard, model: str) -> None:
         rows = [r for r in card.results if r.check == check.name]
         passed = sum(r.passed for r in rows)
         mark = "PASS" if passed == len(rows) else "FAIL"
-        print(f"  {mark}  {check.name:<32} {check.agent_step:<9} {passed}/{len(rows)}")
+        low, high = wilson(passed, len(rows))
+        print(f"  {mark}  {check.name:<32} {check.agent_step:<9} {passed:>3}/{len(rows):<3} "
+              f"95% CI {low:4.0%}–{high:4.0%}")
     print("\n  score per eval step: " + "  ".join(f"{s} {v:.2f}" for s, v in card.by_step().items()))
     fails = card.failures()
     if fails:
