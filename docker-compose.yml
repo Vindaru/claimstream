@@ -52,12 +52,16 @@ services:
       timeout: 10s
       retries: 10
 
+  # Stateless: idempotency state lives in Redis and Postgres, so any replica can answer any retry.
+  # No host port: clients reach it through the load balancer on :8080.
   intake-service:
     build:
       context: .
       dockerfile: intake-service/Dockerfile
-    ports:
-      - "8080:8080"
+    deploy:
+      replicas: ${INTAKE_REPLICAS:-2}
+    expose:
+      - "8080"
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/claimstream
       REDIS_HOST: redis
@@ -69,6 +73,16 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
+
+  # Plan 5.1: nginx spreads requests over the intake replicas and retries on another one if a replica dies.
+  load-balancer:
+    image: nginx:1.29-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - intake-service
 
   # M5: reads claims.received, runs the rules engine, publishes claims.adjudicated.
   adjudication-service:

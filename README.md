@@ -101,7 +101,7 @@ cd claims-copilot && pip install -r requirements.txt && python build_golden_set.
 
 | Service | Port |
 |---|---|
-| Intake Service | 8080 |
+| Load balancer (nginx) → 2 Intake Service replicas | 8080 |
 | Adjudication Service | 8081 |
 | PostgreSQL (`claimstream` / `claimstream`) | 5432 |
 | Redis | 6379 |

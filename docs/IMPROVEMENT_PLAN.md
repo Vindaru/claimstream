@@ -54,7 +54,7 @@ each gap. The Status column is updated as items land. Targets are realistic for 
 ## 5. Production readiness (3 → 7)
 | # | Work | Proof | Status |
 |---|---|---|---|
-| 5.1 | nginx load balancer + 2 intake replicas | Kill a replica under load: no failed requests | |
+| 5.1 | nginx load balancer + 2 intake replicas | Kill a replica under load: no failed requests | ✅ 0 of 983 failed with a replica killed at 15/s; worst request 2 s (connect timeout, then retried) |
 | 5.2 | Authentication (Spring Security, API key/JWT) | 401 without a token | |
 | 5.3 | OpenTelemetry tracing intake → Kafka → adjudication → AI | One claim's trace across services | |
 | 5.4 | Prometheus + Grafana: RPS, p95, consumer lag, outbox backlog, DLT, eval pass rate | Dashboard | |
