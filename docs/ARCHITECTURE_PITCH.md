@@ -61,11 +61,13 @@ eval gate with a real Kafka service container).
 ## 5,000 claims an hour
 
 5,000/h ≈ 1.4 claims/s; size for 10× peaks (~15/s), target 50/s headroom. Each request is ~2 Redis operations and
-one small transaction, so one intake instance should handle it many times over (to be measured: plan item 5.5).
+one small transaction. Measured ([LOADTEST.md](LOADTEST.md)): at 50/s (36× the average) through nginx and 2 replicas,
+p95 9.5 ms, 0 failures; every claim adjudicated, end-to-end p95 200 ms (the outbox poll interval); a replica killed
+mid-test at 15/s failed 0 of 983 requests.
 
 | Layer | At 5k/h | Scaling design |
 |---|---|---|
-| Load balancer | not built (plan 5.1) | nginx/Traefik locally; ALB or Kubernetes ingress; health checks on `/actuator/health` |
+| Load balancer | built: nginx, least-conn, retries on another replica | ALB or Kubernetes ingress in the cloud; health checks on `/actuator/health` |
 | Intake (stateless) | 1 enough, 2 for availability | Any replica answers a retry (state in Redis/Postgres); autoscale on CPU/RPS |
 | Redis | ~120k small keys (5k/h × 24 h TTL) | Managed replica for failover; loss costs speed, not correctness |
 | Postgres | a few writes/s | Pool sizing, index on unsent outbox rows, outbox cleanup |

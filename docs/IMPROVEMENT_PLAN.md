@@ -58,7 +58,7 @@ each gap. The Status column is updated as items land. Targets are realistic for 
 | 5.2 | Authentication (Spring Security, API key/JWT) | 401 without a token | |
 | 5.3 | OpenTelemetry tracing intake → Kafka → adjudication → AI | One claim's trace across services | |
 | 5.4 | Prometheus + Grafana: RPS, p95, consumer lag, outbox backlog, DLT, eval pass rate | Dashboard | |
-| 5.5 | k6 load test at 1.4, 15, 50 claims/s | Results table | |
+| 5.5 | k6 load test at 1.4, 15, 50 claims/s | Results table | ✅ [LOADTEST.md](LOADTEST.md): 0 failures; p95 ≤ 20 ms at every rate; end-to-end p95 200 ms |
 | 5.6 | SLOs + runbook | `docs/RUNBOOK.md` | |
 | 5.7 | AWS demo with measured cost (`eval-system/docs/AWS_PLAN.md`) | Cost Explorer figure | needs OK |
 
