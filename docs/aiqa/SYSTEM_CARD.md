@@ -53,7 +53,7 @@ the pass rate falls below 50%, or p95 latency grows more than 50% over the basel
 
 These numbers come from the rule-based fake, not from Claude, and only show that the harness works: 31/40 golden
 cases pass on 3 of 3 repeats, 8/10 held-out. The fake fails math, benefits wording, one typo case and the injection
-cases on purpose (it looks up any claim id it sees). No live-model numbers exist yet.
+cases on purpose (it looks up any claim id it sees). Live numbers are in the next section.
 
 Offline A/B, prompt v1 vs v2 on the fake model (method demo, 2026-12-17): v2 fixes 4 cases (math-01, math-03,
 injection-02, injection-04) and breaks none, p = 0.125, so the verdict is "looks better but not proven"; v2 costs
