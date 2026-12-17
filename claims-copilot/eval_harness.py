@@ -161,7 +161,7 @@ def main(argv=None):
     p.add_argument("--set", default="golden_set.jsonl", help="golden_set.jsonl (default) or golden_holdout.jsonl")
     p.add_argument("--repeats", type=int, default=1)
     p.add_argument("--live", action="store_true", help="real Claude (costs money); default is the free fake model")
-    p.add_argument("--judge", action="store_true", help="add the LLM judge (needs --live and ANTHROPIC_API_KEY)")
+    p.add_argument("--judge", action="store_true", help="add the LLM judge (needs --live; on the Anthropic API also ANTHROPIC_API_KEY)")
     p.add_argument("--judge-pass", type=float, default=0.7)
     p.add_argument("--min-pass-rate", type=float, default=0.5)
     p.add_argument("--baseline", default=str(BASELINE))
@@ -172,7 +172,9 @@ def main(argv=None):
     import claims_agent  # imports tracing.py, which sets up the Langfuse logger; quiet it after that
     if not os.getenv("LANGFUSE_PUBLIC_KEY"):
         logging.getLogger("langfuse").setLevel(logging.CRITICAL)  # offline: no Langfuse server, keep output clean
-    use_judge = opts.judge and opts.live and bool(os.getenv("ANTHROPIC_API_KEY"))
+    # The judge runs on Bedrock too (JUDGE_MODEL = an inference profile id); only the Anthropic API needs a key.
+    use_judge = opts.judge and opts.live and (os.getenv("COPILOT_PROVIDER") == "bedrock"
+                                              or bool(os.getenv("ANTHROPIC_API_KEY")))
     cases = load(opts.set)
     started = datetime.datetime.now(datetime.timezone.utc)
     results = [run_case(c, opts.repeats, opts.live, use_judge, opts.judge_pass) for c in cases]
