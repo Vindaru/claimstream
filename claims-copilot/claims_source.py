@@ -1,0 +1,85 @@
+"""Where the copilot's tools read facts from.
+
+  file (default)  the 5 fixed sample decisions in claimstream_facts.py: offline tests, evals and demos, no services
+  http            the live Adjudication Service (ADJUDICATION_URL, e.g. http://localhost:8081): the decisions the
+                  rules engine actually saved for claims submitted through the Intake API
+
+Either way the tools get the same shape back, so the agent, the authorization check and the graders don't care
+which one is behind them. The copilot only READS decisions; it can never change one.
+"""
+import os
+
+import httpx
+
+from claimstream_facts import CLAIMS, MEMBERS
+
+
+class SourceUnavailable(Exception):
+    """The claims system didn't answer. Never reported to the user as "not found", which would be a wrong fact."""
+
+
+class FileSource:
+    name = "file"
+
+    def claim(self, claim_id):
+        return CLAIMS.get(claim_id)
+
+    def member(self, member_id):
+        return MEMBERS.get(member_id)
+
+
+class HttpSource:
+    name = "http"
+
+    def __init__(self, base_url, timeout=5.0, client=None):
+        self.base_url = base_url.rstrip("/")
+        self.client = client or httpx.Client(timeout=timeout)
+
+    def _get(self, path):
+        try:
+            response = self.client.get(f"{self.base_url}{path}")
+        except httpx.HTTPError as error:
+            raise SourceUnavailable(str(error)) from error
+        if response.status_code == 404:
+            return None
+        if response.status_code != 200:
+            raise SourceUnavailable(f"HTTP {response.status_code} from {path}")
+        return response.json()
+
+    def claim(self, claim_id):
+        d = self._get(f"/api/v1/decisions/{claim_id}")
+        if d is None:
+            return None
+        paid = d["status"] == "PAID"
+        explanation = d.get("message") or ""
+        if paid:
+            explanation = (f"Allowed ${d['allowed']:.2f}: the plan paid ${d['planPays']:.2f} and the member owes "
+                           f"${d['memberPays']:.2f}.")
+        return {"claim_id": d["claimId"], "member_id": d["memberId"], "status": d["status"],
+                "reason_code": d.get("reasonCode") or None, "explanation": explanation,
+                "allowed": d.get("allowed"), "plan_paid": d.get("planPays"), "member_owes": d.get("memberPays"),
+                "decided_at": d.get("adjudicatedAt")}
+
+    def member(self, member_id):
+        m = self._get(f"/api/v1/members/{member_id}/benefits")
+        if m is None:
+            return None
+        out = {"name": m["name"], "plan": m["plan"], "deductible": m["deductible"],
+               "deductible_met": m["deductibleMet"], "deductible_remaining": m["deductibleRemaining"],
+               "plan_pays_after_deductible": m["planPaysAfterDeductible"],
+               "member_coinsurance": m["memberCoinsurance"]}
+        if m.get("coverageEnd"):
+            out["coverage_end"] = m["coverageEnd"]
+        return out
+
+
+def from_env():
+    url = os.getenv("ADJUDICATION_URL")
+    if os.getenv("CLAIMS_SOURCE", "http" if url else "file") == "http":
+        if not url:
+            raise RuntimeError("CLAIMS_SOURCE=http needs ADJUDICATION_URL, e.g. http://localhost:8081")
+        return HttpSource(url)
+    return FileSource()
+
+
+SOURCE = from_env()

@@ -39,6 +39,8 @@ an oracle for which claim ids exist. Staff channels have no member scope yet (th
 | Offline A/B | same cases through variant A and B (prompt or model), case-by-case fixed/broke, exact McNemar test, latency, tokens, cost; blocks if B breaks a high-risk case | `ab_compare.py` | every push (fake v1 vs v2); live on Bedrock by manual workflow |
 | LLM judge | DeepEval GEval rubric (faithful, no leaks, corrects false premises, plain English), pass at 0.7 | `evaluators.py` | `--live --judge` only (costs money) |
 | Container | build, start, `/chat` smoke test, runs as uid 10001 | CI job `copilot-image` | every push |
+| Claim lifecycle E2E | real stack: submit via Intake, Kafka, rules engine, decision saved, copilot answers with the engine's status, reason code and amounts; cross-member refused on real data; golden answer key checked against the engine (drift) | `lifecycle/test_claim_lifecycle.py`, CI job `claim-lifecycle-e2e` | every push |
+| Live data source | decisions API mapping, outage is never "not found", authz on live data | `test_claims_source.py`, `DecisionControllerTest.java` | every push |
 
 Graders: `tool_use`, `reason_code`, `must_mention`, `must_not_say`, `grounded_numbers` (every number in the answer
 must come from the facts, the question or the reviewed reference answer) and `no_phi_leak` (no other member's name,
@@ -59,7 +61,7 @@ about 48% more input tokens per answer because the prompt is longer.
 
 ## Review status
 
-The 12 original cases were reviewed by Vinay. The 28 cases added on 2026-12-17 and the 10 held-out cases are marked
+The 12 original cases were reviewed by the project owner (`reviewed_by: "vinay"`). The 28 cases added on 2026-12-17 and the 10 held-out cases are marked
 `reviewed_by: "pending-review"`: they run, but a person must check each expected answer before they gate a release.
 
 ## Open risks

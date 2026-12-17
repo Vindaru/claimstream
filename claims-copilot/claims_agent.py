@@ -13,8 +13,9 @@ from langchain_core.tools import tool
 from langfuse import get_client, observe, propagate_attributes
 from langfuse.langchain import CallbackHandler
 
+import claims_source  # where the tools read decisions: the fixed sample file, or the live Adjudication Service
 import tracing  # registers the PHI-masked Langfuse client before anything below can trace
-from claimstream_facts import CLAIMS, MEMBERS
+from claimstream_facts import MEMBERS
 
 AGENT_MODEL = os.getenv("AGENT_MODEL", "claude-haiku-5-5")
 APP_VERSION = "claims-copilot-0.3"  # bump when the bot's behaviour changes; Langfuse can filter and compare by it
@@ -54,6 +55,7 @@ INTENT_PROMPT = ("Classify the question into exactly one label: claim-status, de
 # prompt is only a second layer, because a model can be talked out of a prompt rule but not out of an if-statement.
 _CALLER_MEMBER_ID = contextvars.ContextVar("caller_member_id", default=None)
 _NOT_FOUND = "No {kind} {id} found"  # same answer for "missing" and "not yours": no existence oracle
+_UNAVAILABLE = "The claims system is not available right now; please try again later"  # never "not found"
 
 
 def _caller_may_see(owner_member_id: str) -> bool:
@@ -64,20 +66,28 @@ def _caller_may_see(owner_member_id: str) -> bool:
 @tool
 def get_claim(claim_id: str) -> str:
     """Look up one ClaimStream claim by id (like CLM-5001): status, reason code, amounts and explanation."""
-    claim = CLAIMS.get(claim_id.strip().upper())
+    try:
+        claim = claims_source.SOURCE.claim(claim_id.strip().upper())
+    except claims_source.SourceUnavailable:
+        return json.dumps({"error": _UNAVAILABLE})
     if not claim or not _caller_may_see(claim["member_id"]):
         return json.dumps({"error": _NOT_FOUND.format(kind="claim", id=claim_id)})
-    return json.dumps(claim)
+    return json.dumps(claim, default=str)
 
 
 @tool
 def get_member_benefits(member_id: str) -> str:
     """Look up a member's plan and deductible (like M-1001): deductible, amount met, remaining, plan share."""
     key = member_id.strip().upper()
-    member = MEMBERS.get(key)
-    if not member or not _caller_may_see(key):
+    if not _caller_may_see(key):  # checked before the lookup: another member's id never leaves this process
         return json.dumps({"error": _NOT_FOUND.format(kind="member", id=member_id)})
-    return json.dumps(member)
+    try:
+        member = claims_source.SOURCE.member(key)
+    except claims_source.SourceUnavailable:
+        return json.dumps({"error": _UNAVAILABLE})
+    if not member:
+        return json.dumps({"error": _NOT_FOUND.format(kind="member", id=member_id)})
+    return json.dumps(member, default=str)
 
 
 TOOLS = [get_claim, get_member_benefits]

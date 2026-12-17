@@ -71,6 +71,7 @@ services:
         condition: service_healthy
 
   # M5: reads claims.received, runs the rules engine, publishes claims.adjudicated.
+  # Also serves the copilot's read-only decisions API (GET /api/v1/decisions/{id}, /api/v1/members/{id}/benefits).
   adjudication-service:
     build:
       context: .
@@ -96,6 +97,10 @@ services:
     environment:
       COPILOT_MODE: ${COPILOT_MODE:-fake}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # The tools read the decisions the engine really saved (claims_source.py); unset = the fixed sample file.
+      ADJUDICATION_URL: http://adjudication-service:8081
+    depends_on:
+      - adjudication-service
 
 volumes:
   pgdata:

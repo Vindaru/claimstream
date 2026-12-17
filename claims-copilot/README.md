@@ -53,8 +53,6 @@ golden_set.jsonl ──► claims_agent.ask() ──► answer + tools used
 | `fakes.py` | Free rule-based stand-ins for Claude: same agent, tools and trace shape, $0 |
 | `test_trace_shape.py` | Proves the trace tree stays the same shape (fake LLM, no keys needed) |
 
-The step-by-step learning log is in [`docs/LANGFUSE_LEARNING.md`](../docs/LANGFUSE_LEARNING.md).
-
 ### The 12 golden cases
 
 | Kind | Cases | What they catch |
@@ -159,19 +157,6 @@ Run `python run_evals.py --live` after each change (costs money; most exercises 
 
 ---
 
-## 5. Interview answers you can now give
-
-- **"How do you test an LLM feature?"** Golden set from the source of truth → deterministic checks first (tools,
-  codes, numbers, forbidden phrases) → LLM-as-judge with a written rubric for faithfulness and tone → run end to end
-  in CI with a threshold → trace everything in Langfuse to debug failures and compare runs.
-- **"How do you build a golden set?"** Cover every real outcome, write questions like real users, add edge,
-  adversarial, privacy and math cases, record must/must-not facts and a reference answer, human review, version it,
-  grow it from production failures (Langfuse lets you add a bad trace straight into the dataset).
-- **"Can you trust an LLM judge?"** Only for fuzzy criteria, with a tight rubric, a fixed judge model stronger than the
-  one being judged, and spot-checked against human grades. Never for things code can check.
-- **"Why Langfuse?"** You can't fix what you can't see: per-step traces, cost, latency, scores, datasets and
-  experiment comparison, self-hosted so PHI stays in your network.
-
 ## The AIQA cycle (added 2026-12-17)
 
 | Step | Command |
@@ -186,5 +171,11 @@ Run `python run_evals.py --live` after each change (costs money; most exercises 
 | Offline A/B: prompt v1 vs v2 on the same 40 cases | `python ab_compare.py --a fake@v1 --b fake@v2 --repeats 3` |
 | Live A/B on Bedrock (costs money; see `docs/aiqa/BEDROCK.md`) | `COPILOT_PROVIDER=bedrock python ab_compare.py --a "bedrock/<id>@v1" --b "bedrock/<id>@v2"` |
 | Container | `docker compose up copilot-api` |
+| Full claim lifecycle (submit → Kafka → rules engine → copilot answer) | `docker compose up -d --wait postgres redis kafka intake-service adjudication-service` then `CLAIMSTREAM_STACK=1 python -m pytest -q lifecycle/` |
+
+**Where the tools read facts** (`claims_source.py`): by default the 5 fixed sample decisions in `claimstream_facts.py`
+(offline tests and evals). Set `ADJUDICATION_URL=http://localhost:8081` and they read the decisions the rules engine
+really saved, through the Adjudication Service's read-only API (`GET /api/v1/decisions/{id}`,
+`GET /api/v1/members/{id}/benefits`). If that service is down, the tools say so; they never answer "not found".
 
 What the copilot may and may not do, and how each layer is tested: `../docs/aiqa/SYSTEM_CARD.md`.
