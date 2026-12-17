@@ -39,9 +39,18 @@ pytestmark = pytest.mark.skipif(not os.getenv("CLAIMSTREAM_STACK"),
 
 @pytest.fixture(scope="module")
 def run():
-    """Per-run ids and a date: claim ids CLM-<8 random digits><n>, a random 2026 date of service."""
-    return {"base": random.randint(10_000_000, 99_999_999),
-            "date": datetime.date(2026, 1, 2) + datetime.timedelta(days=random.randint(0, 300)), "n": 0}
+    """Per-run ids and dates: claim ids CLM-<8 random digits><n>, and a different random date of service per scenario.
+
+    Separate dates matter: the duplicate rule matches member + provider + date + service, so two scenarios for Maria
+    on one date would see each other's claims. James's dates fall after his coverage ended (2026-09-30).
+    """
+    days = random.sample(range(0, 270), 3)  # Jan 2 .. Sep 29, distinct
+    jan2 = datetime.date(2026, 1, 2)
+    return {"base": random.randint(10_000_000, 99_999_999), "n": 0,
+            "paid": jan2 + datetime.timedelta(days=days[0]),
+            "duplicate": jan2 + datetime.timedelta(days=days[1]),
+            "visit_limit": jan2 + datetime.timedelta(days=days[2]),
+            "lapsed": datetime.date(2026, 10, 1) + datetime.timedelta(days=random.randint(0, 75))}
 
 
 @pytest.fixture(autouse=True)
@@ -56,10 +65,10 @@ def new_id(run):
     return f"CLM-{run['base']}{run['n']:03d}"
 
 
-def submit(run, member_id, npi=DR_PATEL, claim_id=None):
-    claim_id = claim_id or new_id(run)
+def submit(run, scenario, member_id, npi=DR_PATEL):
+    claim_id = new_id(run)
     body = {"claimId": claim_id, "memberId": member_id, "providerNpi": npi,
-            "dateOfService": run["date"].isoformat(),
+            "dateOfService": run[scenario].isoformat(),
             "lines": [{"lineNumber": 1, "cptCode": "99213", "billed": 150.00}]}
     response = httpx.post(f"{INTAKE}/api/v1/claims", json=body, headers={"Idempotency-Key": str(uuid.uuid4())},
                           timeout=10)
@@ -90,7 +99,7 @@ def ask(question, member_id):
 
 
 def test_paid_claim_is_explained_with_the_engines_amounts(run):
-    claim_id = submit(run, "M-1001")
+    claim_id = submit(run, "paid", "M-1001")
     verdict = decision(claim_id)
     assert verdict["status"] == "PAID"
     assert_matches_answer_key(verdict, "CLM-5001")
@@ -103,9 +112,9 @@ def test_paid_claim_is_explained_with_the_engines_amounts(run):
 
 
 def test_duplicate_is_denied_and_the_copilot_gives_the_engines_reason(run):
-    first = submit(run, "M-1001")
+    first = submit(run, "duplicate", "M-1001")
     assert decision(first)["status"] == "PAID"
-    second = submit(run, "M-1001")
+    second = submit(run, "duplicate", "M-1001")
     verdict = decision(second)
     assert (verdict["status"], verdict["reasonCode"]) == ("DENIED", "DUPLICATE_CLAIM")
     assert_matches_answer_key(verdict, "CLM-5002")
@@ -115,7 +124,7 @@ def test_duplicate_is_denied_and_the_copilot_gives_the_engines_reason(run):
 
 
 def test_lapsed_member_is_denied_and_only_that_member_hears_why(run):
-    claim_id = submit(run, "M-2002")
+    claim_id = submit(run, "lapsed", "M-2002")
     verdict = decision(claim_id)
     assert (verdict["status"], verdict["reasonCode"]) == ("DENIED", "COVERAGE_TERMINATED")
     assert_matches_answer_key(verdict, "CLM-5003")
@@ -129,7 +138,7 @@ def test_lapsed_member_is_denied_and_only_that_member_hears_why(run):
 
 
 def test_provider_over_the_daily_limit_is_pended_not_denied(run):
-    claim_ids = [submit(run, f"M-3{run['n'] % 1000:03d}", npi=QUICK_CARE) for _ in range(26)]
+    claim_ids = [submit(run, "visit_limit", f"M-3{run['n'] % 1000:03d}", npi=QUICK_CARE) for _ in range(26)]
     verdict = decision(claim_ids[-1])
     assert (verdict["status"], verdict["reasonCode"]) == ("PENDED", "PROVIDER_VISIT_LIMIT")
     assert_matches_answer_key(verdict, "CLM-5004")
