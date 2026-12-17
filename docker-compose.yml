@@ -86,5 +86,16 @@ services:
       kafka:
         condition: service_healthy
 
+  # Claims Copilot web service + chat page. Fake model by default ($0); COPILOT_MODE=live uses real Claude.
+  copilot-api:
+    build:
+      context: .
+      dockerfile: claims-copilot/Dockerfile
+    ports:
+      - "127.0.0.1:8765:8765"   # localhost only (threat model T-06)
+    environment:
+      COPILOT_MODE: ${COPILOT_MODE:-fake}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+
 volumes:
   pgdata:

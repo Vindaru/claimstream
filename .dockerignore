@@ -1,0 +1,9 @@
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+**/.deepeval/
+**/.env
+**/node_modules/
+**/playwright-report/
+**/test-results/
+claims-copilot/data/

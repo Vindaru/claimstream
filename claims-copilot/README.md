@@ -171,3 +171,18 @@ Run `python run_evals.py --live` after each change (costs money; most exercises 
   one being judged, and spot-checked against human grades. Never for things code can check.
 - **"Why Langfuse?"** You can't fix what you can't see: per-step traces, cost, latency, scores, datasets and
   experiment comparison, self-hosted so PHI stays in your network.
+
+## The AIQA cycle (added 2026-12-17)
+
+| Step | Command |
+|---|---|
+| Serve the copilot (chat page at http://127.0.0.1:8765) | `COPILOT_MODE=fake python -m uvicorn api:app --port 8765` |
+| API + unit tests | `python -m pytest -q` |
+| Playwright UI + API tests | `cd e2e && npm ci && npx playwright test` |
+| Rebuild the golden sets (40 + 10 held out) | `python build_golden_set.py` |
+| Eval gate: 40 cases x 3 repeats vs `runs/baseline.json` | `python eval_harness.py --repeats 3` |
+| Held-out check | `python eval_harness.py --set golden_holdout.jsonl --no-gate` |
+| Accept a reviewed run as the new baseline | `python eval_harness.py --repeats 3 --save-baseline` |
+| Container | `docker compose up copilot-api` |
+
+What the copilot may and may not do, and how each layer is tested: `../docs/aiqa/SYSTEM_CARD.md`.

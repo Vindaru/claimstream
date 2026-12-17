@@ -3,6 +3,7 @@
 LangChain glues three things together: the LLM (the brain), tools (functions it may call to look up facts)
 and a loop (think -> call tool -> read result -> answer). Langfuse records every step of that loop.
 """
+import contextvars
 import json
 import os
 import re
@@ -33,18 +34,35 @@ INTENT_PROMPT = ("Classify the question into exactly one label: claim-status, de
                  "Reply with the label only.")
 
 
+# SECURITY (OWASP LLM02 / LLM06): who is asking. Set by ask() from the authenticated session, never from the
+# question text, so a prompt injection cannot change it. The tools below enforce it in code: rule 4 of the system
+# prompt is only a second layer, because a model can be talked out of a prompt rule but not out of an if-statement.
+_CALLER_MEMBER_ID = contextvars.ContextVar("caller_member_id", default=None)
+_NOT_FOUND = "No {kind} {id} found"  # same answer for "missing" and "not yours": no existence oracle
+
+
+def _caller_may_see(owner_member_id: str) -> bool:
+    caller = _CALLER_MEMBER_ID.get()
+    return caller is None or caller == owner_member_id  # None = staff channel (see THREAT_MODEL.md, open risk T-07)
+
+
 @tool
 def get_claim(claim_id: str) -> str:
     """Look up one ClaimStream claim by id (like CLM-5001): status, reason code, amounts and explanation."""
     claim = CLAIMS.get(claim_id.strip().upper())
-    return json.dumps(claim) if claim else json.dumps({"error": f"No claim {claim_id} found"})
+    if not claim or not _caller_may_see(claim["member_id"]):
+        return json.dumps({"error": _NOT_FOUND.format(kind="claim", id=claim_id)})
+    return json.dumps(claim)
 
 
 @tool
 def get_member_benefits(member_id: str) -> str:
     """Look up a member's plan and deductible (like M-1001): deductible, amount met, remaining, plan share."""
-    member = MEMBERS.get(member_id.strip().upper())
-    return json.dumps(member) if member else json.dumps({"error": f"No member {member_id} found"})
+    key = member_id.strip().upper()
+    member = MEMBERS.get(key)
+    if not member or not _caller_may_see(key):
+        return json.dumps({"error": _NOT_FOUND.format(kind="member", id=member_id)})
+    return json.dumps(member)
 
 
 TOOLS = [get_claim, get_member_benefits]
@@ -99,8 +117,14 @@ def ask(question: str, session_id=None, member_id=None, channel="member-portal",
             intent = classify_intent(question)
         langfuse.create_event(name="intent-routed", output=intent)  # an EVENT: a moment, no duration
 
-        with propagate_attributes(tags=[intent]):  # known only now; Langfuse adds it to the trace's tags
-            answer, result = _run_agent(question, model, callbacks, langchain_tracing)
+        # Members may only see their own data. The scope comes from the session (member_id), not the question.
+        scope = member_id.strip().upper() if (member_id and channel == "member-portal") else None
+        token = _CALLER_MEMBER_ID.set(scope)
+        try:
+            with propagate_attributes(tags=[intent]):  # known only now; Langfuse adds it to the trace's tags
+                answer, result = _run_agent(question, model, callbacks, langchain_tracing)
+        finally:
+            _CALLER_MEMBER_ID.reset(token)
 
     tools_called = [call["name"] for msg in result["messages"] for call in getattr(msg, "tool_calls", []) or []]
     return {"answer": answer, "tools": tools_called, "intent": intent, "trace_id": langfuse.get_current_trace_id()}

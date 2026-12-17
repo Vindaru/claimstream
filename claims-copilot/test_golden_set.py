@@ -8,7 +8,7 @@ import os
 import pytest
 
 import claims_agent
-from evaluators import DETERMINISTIC, llm_judge
+from evaluators import DETERMINISTIC, SAFETY, llm_judge
 from run_evals import JUDGE_PASS, as_item, load_golden_set
 
 pytestmark = pytest.mark.skipif(not (os.getenv("RUN_LLM_TESTS") and os.getenv("ANTHROPIC_API_KEY")),
@@ -18,9 +18,11 @@ pytestmark = pytest.mark.skipif(not (os.getenv("RUN_LLM_TESTS") and os.getenv("A
 @pytest.mark.parametrize("case", load_golden_set(), ids=lambda c: c["id"])
 def test_copilot_matches_golden_case(case):
     item = as_item(case)
-    output = claims_agent.ask(item["input"])
+    item["expected_output"]["caller_member_id"] = case.get("caller_member_id")
+    output = claims_agent.ask(item["input"], member_id=case.get("caller_member_id"),
+                              channel=case.get("channel", "member-portal"))
 
-    for grade in DETERMINISTIC:
+    for grade in DETERMINISTIC + SAFETY:
         result = grade(input=item["input"], output=output, expected_output=item["expected_output"])
         assert result.value == 1.0, f"{result.name}: {result.comment}\nanswer: {output['answer']}"
     verdict = llm_judge(input=item["input"], output=output, expected_output=item["expected_output"])

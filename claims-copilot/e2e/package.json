@@ -1,0 +1,13 @@
+{
+  "name": "claims-copilot-e2e",
+  "private": true,
+  "description": "Playwright UI + API tests for the Claims Copilot chat page (TypeScript)",
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test tests/chat-ui.spec.ts",
+    "test:api": "playwright test tests/chat-api.spec.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  }
+}
