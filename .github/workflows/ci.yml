@@ -65,6 +65,9 @@ jobs:
       - name: Held-out set (report only)
         run: python eval_harness.py --set golden_holdout.jsonl --no-gate
 
+      - name: Offline A/B, prompt v1 vs v2 (fails only if v2 breaks a high-risk case)
+        run: python ab_compare.py --a fake@v1 --b fake@v2 --repeats 3
+
       - name: Golden-set eval through Langfuse experiments, offline fake (report only)
         run: python run_evals.py || echo "Offline fake scored below 12/12, as designed; see the scorecard above."
 

@@ -1,0 +1,85 @@
+name: Live A/B on Bedrock
+
+# Runs the golden set through two real Claude variants on Amazon Bedrock and compares them case by case.
+# Manual only (it costs money). No AWS keys are stored in GitHub: the job signs in with GitHub OIDC and assumes
+# the role in repository variable AWS_ROLE_ARN, which may only invoke Anthropic models (see docs/aiqa/BEDROCK.md).
+on:
+  workflow_dispatch:
+    inputs:
+      variant_a:
+        description: "Control, provider/model@prompt (e.g. bedrock/<haiku inference profile id>@v1)"
+        required: true
+      variant_b:
+        description: "Candidate (e.g. bedrock/<haiku inference profile id>@v2)"
+        required: true
+      repeats:
+        description: "Runs per case"
+        default: "3"
+      price_a:
+        description: "Optional USD per 1M tokens for A, as input,output"
+        default: ""
+      price_b:
+        description: "Optional USD per 1M tokens for B, as input,output"
+        default: ""
+      judge:
+        description: "Add the LLM judge (JUDGE_MODEL variable)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write  # lets the job ask GitHub for an OIDC token to exchange for short-lived AWS credentials
+
+concurrency:
+  group: live-ab
+  cancel-in-progress: false
+
+jobs:
+  live-ab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: claims-copilot
+    env:
+      COPILOT_PROVIDER: bedrock
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+      JUDGE_MODEL: ${{ vars.JUDGE_MODEL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: claims-copilot/requirements.txt
+
+      - name: Install
+        run: pip install -r requirements.txt
+
+      - name: A/B on the golden set
+        env:
+          A: ${{ inputs.variant_a }}
+          B: ${{ inputs.variant_b }}
+          REPEATS: ${{ inputs.repeats }}
+          PRICE_A: ${{ inputs.price_a }}
+          PRICE_B: ${{ inputs.price_b }}
+          JUDGE: ${{ inputs.judge }}
+        run: |
+          args=(--a "$A" --b "$B" --repeats "$REPEATS")
+          [ -n "$PRICE_A" ] && args+=(--price-a "$PRICE_A")
+          [ -n "$PRICE_B" ] && args+=(--price-b "$PRICE_B")
+          [ "$JUDGE" = "true" ] && args+=(--judge)
+          python ab_compare.py "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the A/B report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-ab-report
+          path: claims-copilot/runs/ab-*

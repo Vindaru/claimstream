@@ -50,9 +50,14 @@ def llm_judge(*, input, output, expected_output, **kwargs):
     from deepeval.models import AnthropicModel
     from deepeval.test_case import LLMTestCase, SingleTurnParams
 
+    if os.getenv("COPILOT_PROVIDER") == "bedrock":  # judge on Bedrock too: JUDGE_MODEL is an inference profile id
+        from deepeval.models import AmazonBedrockModel
+        judge = AmazonBedrockModel(model=JUDGE_MODEL, region=os.getenv("AWS_REGION", "us-east-1"))
+    else:
+        judge = AnthropicModel(model=JUDGE_MODEL)
     metric = GEval(
         name="faithful_and_clear",
-        model=AnthropicModel(model=JUDGE_MODEL),
+        model=judge,
         evaluation_steps=[
             "Every status, amount, date and reason in the ACTUAL OUTPUT must be supported by the CONTEXT facts.",
             "Penalize heavily any invented cause, wrong amount, or a claim being 'approved' or changed.",

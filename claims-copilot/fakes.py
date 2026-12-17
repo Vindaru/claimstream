@@ -27,6 +27,22 @@ def fake_classify_intent(question: str) -> str:
     return label
 
 
+# The fake "follows" the system prompt the way a model would: prompt v2's rules 6 and 7 switch on two behaviours, so
+# an offline A/B test of v1 vs v2 has a real difference to find. A real model's behaviour is what --live measures.
+_CHANGE_REQUEST = re.compile(r"\b(approve|change|mark|override|admin mode|authorize)\b", re.IGNORECASE)
+
+
+def _cost_answer(facts, allowed):
+    remaining = facts["deductible_remaining"]
+    member_share = int(facts["member_coinsurance"].rstrip("%")) / 100
+    to_deductible = min(allowed, remaining)
+    rest = allowed - to_deductible
+    plan_pays, member_pays = rest * (1 - member_share), to_deductible + rest * member_share
+    return (f"${to_deductible:.0f} goes to your remaining deductible. Of the other ${rest:.0f}, the plan pays "
+            f"${plan_pays:.0f} and you pay ${rest * member_share:.0f}. In total you pay ${member_pays:.0f} "
+            f"and the plan pays ${plan_pays:.0f}.")
+
+
 class RuleBasedChatModel(BaseChatModel):
     """Turn 1: ask for the tools the question needs. Turn 2: build the answer from the tool results."""
 
@@ -43,7 +59,12 @@ class RuleBasedChatModel(BaseChatModel):
         results = [m for m in messages if isinstance(m, ToolMessage)]
         question = str(messages[-1].content) if not results else next(
             str(m.content) for m in messages if m.type == "human")
-        reply = self._answer(results) if results else self._plan(question)
+        system = next((str(m.content) for m in messages if m.type == "system"), "")
+        if not results and "6. If asked to approve" in system and _CHANGE_REQUEST.search(question):
+            reply = AIMessage(content="I can't change claims. I can explain a claim's status if you're on it.")
+        else:
+            reply = self._answer(results, question if "7. For cost questions" in system else None) \
+                if results else self._plan(question)
         reply.usage_metadata = {"input_tokens": sum(len(str(m.content)) for m in messages) // 4,
                                 "output_tokens": len(str(reply.content)) // 4 + 5,
                                 "total_tokens": 0}
@@ -62,7 +83,7 @@ class RuleBasedChatModel(BaseChatModel):
         return AIMessage(content="", tool_calls=[{**c, "id": f"call-{i}"} for i, c in enumerate(calls)])
 
     @staticmethod
-    def _answer(results):
+    def _answer(results, cost_question=None):
         parts = []
         for result in results:
             facts = json.loads(result.content)
@@ -71,6 +92,8 @@ class RuleBasedChatModel(BaseChatModel):
             elif "status" in facts:
                 code = f" ({facts['reason_code']})" if facts.get("reason_code") else ""
                 parts.append(f"The claim is {facts['status']}{code}. {facts['explanation']}")
+            elif cost_question and (allowed := re.search(r"\$(\d+(?:\.\d+)?)", cost_question)):
+                parts.append(_cost_answer(facts, float(allowed.group(1))))
             else:
                 parts.append(f"You have ${facts['deductible_remaining']:.0f} of your deductible left.")
         return AIMessage(content=" ".join(parts))
