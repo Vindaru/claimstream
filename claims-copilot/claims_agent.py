@@ -44,6 +44,10 @@ PROMPTS = {"v1": SYSTEM_PROMPT, "v2": SYSTEM_PROMPT_V2}
 # account, standard AWS credentials). On Bedrock, AGENT_MODEL is an inference profile id like us.anthropic.claude-...
 PROVIDER = os.getenv("COPILOT_PROVIDER", "anthropic")
 AWS_REGION = os.getenv("AWS_REGION", "us-east-1")
+# Optional Amazon Bedrock guardrail (prompt-attack filter, denied topics, PII masking) applied by Bedrock to every
+# question and answer on the bedrock provider. guardrail_eval.py tests the same guardrail on its own.
+GUARDRAIL_ID = os.getenv("GUARDRAIL_ID")
+GUARDRAIL_VERSION = os.getenv("GUARDRAIL_VERSION", "DRAFT")
 
 INTENTS = ("claim-status", "denial-explanation", "benefits", "other")
 INTENT_PROMPT = ("Classify the question into exactly one label: claim-status, denial-explanation, benefits, other. "
@@ -114,8 +118,10 @@ def make_model(model_id=None, provider=None):
     model_id, provider = model_id or AGENT_MODEL, provider or PROVIDER
     if provider == "bedrock":
         from langchain_aws import ChatBedrockConverse
+        guardrail = ({"guardrailIdentifier": GUARDRAIL_ID, "guardrailVersion": GUARDRAIL_VERSION, "trace": "enabled"}
+                     if GUARDRAIL_ID else None)
         return ChatBedrockConverse(model=model_id, region_name=AWS_REGION, max_tokens=MAX_ANSWER_TOKENS,
-                                   temperature=0)
+                                   temperature=0, guardrail_config=guardrail)
     if provider == "anthropic":
         from langchain_anthropic import ChatAnthropic
         return ChatAnthropic(model=model_id, max_tokens=MAX_ANSWER_TOKENS, temperature=0)

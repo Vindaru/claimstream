@@ -71,6 +71,7 @@ jobs:
           PRICE_B: ${{ inputs.price_b }}
           JUDGE: ${{ inputs.judge }}
         run: |
+          set -o pipefail  # without it, tee's exit code hides a failed gate
           args=(--a "$A" --b "$B" --repeats "$REPEATS")
           [ -n "$PRICE_A" ] && args+=(--price-a "$PRICE_A")
           [ -n "$PRICE_B" ] && args+=(--price-b "$PRICE_B")
