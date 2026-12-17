@@ -61,7 +61,7 @@ about 48% more input tokens per answer because the prompt is longer.
 
 ## Review status
 
-The 12 original cases were reviewed by Vinay. The 28 cases added on 2026-12-17 and the 10 held-out cases are marked
+The 12 original cases were reviewed by the project owner (`reviewed_by: "vinay"`). The 28 cases added on 2026-12-17 and the 10 held-out cases are marked
 `reviewed_by: "pending-review"`: they run, but a person must check each expected answer before they gate a release.
 
 ## Open risks

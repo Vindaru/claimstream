@@ -118,15 +118,15 @@ claimstream/
 ├── event-outbox/            # transactional outbox + Kafka relay, shared by services (M5)
 ├── intake-service/          # REST intake with idempotency keys (Postgres + Redis), publishes claims.received
 ├── adjudication-service/    # consumes claims.received, runs the rules, publishes claims.adjudicated (M5)
-├── claims-copilot/          # Python LangChain agent + Langfuse tracing and evals (docs/LANGFUSE_LEARNING.md)
+├── claims-copilot/          # Python LangChain agent + Langfuse tracing and evals
 ├── eval-system/             # evaluation controller: scores every agent step on every run, CI gate (eval-system/README.md)
 ├── config/checkstyle/       # code style rules
 ├── docker-compose.yml       # local stack
 ├── .github/workflows/ci.yml # CI: style → compile → tests → image
 ├── .github/workflows/eval-gate.yml # eval-system tests + quality gate
+├── security/                # threat model, garak and PyRIT configs
 └── docs/
-    ├── LEARNING.md          # study guide, one section per milestone
-    ├── lessons/             # full milestone lessons
+    ├── aiqa/                # copilot system card, Bedrock setup
     └── adr/                 # architecture decision records
 ```
 
@@ -148,4 +148,4 @@ claimstream/
 | M10 | Observability & operations | |
 | M11 | SDLC wrap-up | |
 
-See [`docs/LEARNING.md`](docs/LEARNING.md) for the study guide.
+Design decisions are recorded in [`docs/adr/`](docs/adr/).

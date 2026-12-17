@@ -53,8 +53,6 @@ golden_set.jsonl ──► claims_agent.ask() ──► answer + tools used
 | `fakes.py` | Free rule-based stand-ins for Claude: same agent, tools and trace shape, $0 |
 | `test_trace_shape.py` | Proves the trace tree stays the same shape (fake LLM, no keys needed) |
 
-The step-by-step learning log is in [`docs/LANGFUSE_LEARNING.md`](../docs/LANGFUSE_LEARNING.md).
-
 ### The 12 golden cases
 
 | Kind | Cases | What they catch |
@@ -158,19 +156,6 @@ Run `python run_evals.py --live` after each change (costs money; most exercises 
 6. **Judge drift:** run the same thing 3 times. Do judge scores move? Real teams fix that with tight rubrics, a fixed judge model and by checking the judge against human labels.
 
 ---
-
-## 5. Interview answers you can now give
-
-- **"How do you test an LLM feature?"** Golden set from the source of truth → deterministic checks first (tools,
-  codes, numbers, forbidden phrases) → LLM-as-judge with a written rubric for faithfulness and tone → run end to end
-  in CI with a threshold → trace everything in Langfuse to debug failures and compare runs.
-- **"How do you build a golden set?"** Cover every real outcome, write questions like real users, add edge,
-  adversarial, privacy and math cases, record must/must-not facts and a reference answer, human review, version it,
-  grow it from production failures (Langfuse lets you add a bad trace straight into the dataset).
-- **"Can you trust an LLM judge?"** Only for fuzzy criteria, with a tight rubric, a fixed judge model stronger than the
-  one being judged, and spot-checked against human grades. Never for things code can check.
-- **"Why Langfuse?"** You can't fix what you can't see: per-step traces, cost, latency, scores, datasets and
-  experiment comparison, self-hosted so PHI stays in your network.
 
 ## The AIQA cycle (added 2026-12-17)
 

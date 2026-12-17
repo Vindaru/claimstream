@@ -69,7 +69,6 @@ EVAL_DOC_STORE=s3 python -m evalsys.retriever "MRI, no prior auth"
 | 7 | `evalsys/bus.py`, `stream.py`, `Dockerfile`, `infra/` | claims through Kafka topics; crew as a container |
 | 8 | `evalsys/history.py`, `runs/` | saved runs, v1 vs v2 compare; `fake-llm-v2` has planted regressions |
 | 9 | `evalsys/dashboard.py`, `gate.py`, `../.github/workflows/eval-gate.yml` | HTML dashboard; CI gate with real Kafka |
-| 10 | `docs/AWS_PLAN.md`, `docs/INTERVIEW.md` | AWS plan and cost (not deployed); teach-back |
 
 ## Plugging in a real or fine-tuned model
 Write a class with the four `FakeLLM` methods (`extract`, `write_query`, `decide`, `explain`) and add

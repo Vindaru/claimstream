@@ -30,7 +30,7 @@ Never paste access keys or secrets into chat. You'll send me only the 3 non-secr
 
 ## 4. Create your working login (not root)
 Easiest for one person: an IAM user for the CLI on your Mac.
-- Console → IAM → Users → Create user → name `vinay-dev` → no console access needed.
+- Console → IAM → Users → Create user → name `claimstream-dev` → no console access needed.
 - Attach the policy from step 5 (Create policy → JSON). Don't attach AdministratorAccess.
 - User → Security credentials → Create access key → "Command Line Interface". Download the .csv and keep it out of
   any repo folder.
@@ -58,7 +58,7 @@ Name it `ClaimStreamBedrockInvoke`. (`InvokeModel` also covers the Converse API 
 ```bash
 brew install awscli                 # once
 aws configure --profile claimstream # paste the access key + secret from the .csv; region us-east-1; output json
-aws sts get-caller-identity --profile claimstream    # should print your account id and user vinay-dev
+aws sts get-caller-identity --profile claimstream    # should print your account id and user claimstream-dev
 
 aws bedrock-runtime converse --profile claimstream --region us-east-1 \
   --model-id "PASTE_INFERENCE_PROFILE_ID" \
