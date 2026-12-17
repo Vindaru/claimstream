@@ -183,6 +183,8 @@ Run `python run_evals.py --live` after each change (costs money; most exercises 
 | Eval gate: 40 cases x 3 repeats vs `runs/baseline.json` | `python eval_harness.py --repeats 3` |
 | Held-out check | `python eval_harness.py --set golden_holdout.jsonl --no-gate` |
 | Accept a reviewed run as the new baseline | `python eval_harness.py --repeats 3 --save-baseline` |
+| Offline A/B: prompt v1 vs v2 on the same 40 cases | `python ab_compare.py --a fake@v1 --b fake@v2 --repeats 3` |
+| Live A/B on Bedrock (costs money; see `docs/aiqa/BEDROCK.md`) | `COPILOT_PROVIDER=bedrock python ab_compare.py --a "bedrock/<id>@v1" --b "bedrock/<id>@v2"` |
 | Container | `docker compose up copilot-api` |
 
 What the copilot may and may not do, and how each layer is tested: `../docs/aiqa/SYSTEM_CARD.md`.

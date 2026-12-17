@@ -2,6 +2,7 @@
 langfuse==5.0.4            # tracing, prompts, datasets, experiments (needs Python >= 3.11)
 langchain==1.4.7           # create_agent: the agent loop
 langchain-anthropic==1.7.7 # ChatAnthropic: Claude as the LLM
+langchain-aws==1.10.4      # ChatBedrockConverse: the same Claude through Amazon Bedrock (COPILOT_PROVIDER=bedrock)
 deepeval==4.3.2            # GEval: the LLM-as-a-judge
 pytest==9.2.0
 fastapi==0.168.2           # copilot-api: the web service and chat page

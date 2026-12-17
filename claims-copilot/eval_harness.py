@@ -67,18 +67,20 @@ def passed(scores, judge_pass):
     return ok and ("llm_judge" not in scores or scores["llm_judge"]["value"] >= judge_pass)
 
 
-def run_case(case, repeats, live, use_judge, judge_pass):
+def run_case(case, repeats, live, use_judge, judge_pass, model=None, prompt_version="v1"):
+    """model: a LangChain chat model to use instead of the default (ab_compare.py passes each variant's model)."""
     import claims_agent
 
     attempts = []
     for _ in range(repeats):
         start = time.perf_counter()
         output = claims_agent.ask(case["question"], member_id=case.get("caller_member_id"),
-                                  channel=case.get("channel", "member-portal"), fake=not live)
+                                  channel=case.get("channel", "member-portal"), fake=not live, model=model,
+                                  prompt_version=prompt_version)
         latency_ms = round((time.perf_counter() - start) * 1000, 1)
         scores = grade(case, output, use_judge)
         attempts.append({"answer": output["answer"], "tools": output["tools"], "latency_ms": latency_ms,
-                         "scores": scores, "passed": passed(scores, judge_pass)})
+                         "tokens": output.get("tokens", {}), "scores": scores, "passed": passed(scores, judge_pass)})
     wins = sum(a["passed"] for a in attempts)
     status = "PASS" if wins == repeats else "FAIL" if wins == 0 else "FLAKY"
     return {"id": case["id"], "category": case["category"], "risk": case.get("risk", "medium"),
