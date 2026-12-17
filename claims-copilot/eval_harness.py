@@ -67,12 +67,15 @@ def passed(scores, judge_pass):
     return ok and ("llm_judge" not in scores or scores["llm_judge"]["value"] >= judge_pass)
 
 
-def run_case(case, repeats, live, use_judge, judge_pass, model=None, prompt_version="v1"):
-    """model: a LangChain chat model to use instead of the default (ab_compare.py passes each variant's model)."""
+def run_case(case, repeats, live, use_judge, judge_pass, model=None, prompt_version="v1", pause=0.0):
+    """model: a LangChain chat model to use instead of the default (ab_compare.py passes each variant's model).
+    pause: seconds to wait before each live attempt, to stay under a low Bedrock request quota."""
     import claims_agent
 
     attempts = []
     for _ in range(repeats):
+        if live and pause:
+            time.sleep(pause)
         start = time.perf_counter()
         output = claims_agent.ask(case["question"], member_id=case.get("caller_member_id"),
                                   channel=case.get("channel", "member-portal"), fake=not live, model=model,
@@ -167,6 +170,7 @@ def main(argv=None):
     p.add_argument("--baseline", default=str(BASELINE))
     p.add_argument("--save-baseline", action="store_true", help="save this run as the new baseline")
     p.add_argument("--no-gate", action="store_true", help="report only, never fail")
+    p.add_argument("--pause", type=float, default=0.0, help="seconds between live calls (new AWS accounts throttle)")
     opts = p.parse_args(argv)
 
     import claims_agent  # imports tracing.py, which sets up the Langfuse logger; quiet it after that
@@ -177,7 +181,7 @@ def main(argv=None):
                                               or bool(os.getenv("ANTHROPIC_API_KEY")))
     cases = load(opts.set)
     started = datetime.datetime.now(datetime.timezone.utc)
-    results = [run_case(c, opts.repeats, opts.live, use_judge, opts.judge_pass) for c in cases]
+    results = [run_case(c, opts.repeats, opts.live, use_judge, opts.judge_pass, pause=opts.pause) for c in cases]
 
     run = {"run_id": started.strftime("%Y%m%dT%H%M%SZ") + ("-live" if opts.live else "-fake"),
            "started": started.isoformat(timespec="seconds"), "git_sha": git_sha(), "set": opts.set,

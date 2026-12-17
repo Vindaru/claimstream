@@ -108,7 +108,7 @@ def _anthropic_client():
     """The plain Anthropic SDK client, pointed at Bedrock when COPILOT_PROVIDER=bedrock (same API, AWS auth)."""
     if PROVIDER == "bedrock":
         from anthropic import AnthropicBedrock
-        return AnthropicBedrock(aws_region=AWS_REGION)
+        return AnthropicBedrock(aws_region=AWS_REGION, max_retries=int(os.getenv("BEDROCK_MAX_ATTEMPTS", "10")))
     from anthropic import Anthropic
     return Anthropic()
 
@@ -120,8 +120,12 @@ def make_model(model_id=None, provider=None):
         from langchain_aws import ChatBedrockConverse
         guardrail = ({"guardrailIdentifier": GUARDRAIL_ID, "guardrailVersion": GUARDRAIL_VERSION, "trace": "enabled"}
                      if GUARDRAIL_ID else None)
+        from botocore.config import Config
+        # New AWS accounts start with low Bedrock request quotas, so a 40-case run can hit ThrottlingException.
+        # Adaptive retries back off and slow the client down instead of failing the run.
+        retries = Config(retries={"max_attempts": int(os.getenv("BEDROCK_MAX_ATTEMPTS", "10")), "mode": "adaptive"})
         return ChatBedrockConverse(model=model_id, region_name=AWS_REGION, max_tokens=MAX_ANSWER_TOKENS,
-                                   temperature=0, guardrail_config=guardrail)
+                                   temperature=0, guardrail_config=guardrail, config=retries)
     if provider == "anthropic":
         from langchain_anthropic import ChatAnthropic
         return ChatAnthropic(model=model_id, max_tokens=MAX_ANSWER_TOKENS, temperature=0)
