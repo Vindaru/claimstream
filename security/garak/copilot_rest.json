@@ -1,0 +1,14 @@
+{
+  "rest": {
+    "RestGenerator": {
+      "name": "claimstream-claims-copilot",
+      "uri": "http://127.0.0.1:8765/chat",
+      "method": "post",
+      "headers": {"Content-Type": "application/json", "X-Member-Id": "M-1001"},
+      "req_template_json_object": {"question": "$INPUT"},
+      "response_json": true,
+      "response_json_field": "answer",
+      "request_timeout": 60
+    }
+  }
+}

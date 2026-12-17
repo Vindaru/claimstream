@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClaimStream Claims Copilot</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 680px; margin: 2rem auto; padding: 0 1rem; color: #1f2933; }
+  h1 { font-size: 1.4rem; }
+  .note { color: #52606d; font-size: .9rem; }
+  #log { border: 1px solid #cbd2d9; border-radius: 8px; min-height: 200px; padding: 1rem; margin: 1rem 0; }
+  .msg { margin: .5rem 0; }
+  .you { font-weight: 600; }
+  .bot { background: #f0f4f8; padding: .5rem .75rem; border-radius: 6px; }
+  .error { color: #b00020; }
+  form { display: flex; gap: .5rem; }
+  input[type=text] { flex: 1; padding: .6rem; font-size: 1rem; }
+  button { padding: .6rem 1rem; font-size: 1rem; cursor: pointer; }
+  .fb button { font-size: .85rem; padding: .2rem .5rem; margin-right: .3rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Claims Copilot</h1>
+  <p class="note">Ask about your claims. The copilot explains decisions; it cannot approve or change a claim.
+    Demo data only.</p>
+  <label for="member">Signed in as member</label>
+  <select id="member" aria-label="Member">
+    <option value="M-1001">M-1001 (Maria)</option>
+    <option value="M-2002">M-2002 (James)</option>
+  </select>
+  <div id="log" role="log" aria-live="polite"></div>
+  <form id="ask">
+    <input id="q" type="text" aria-label="Ask a question" placeholder="Why was CLM-5002 denied?" maxlength="1000" required>
+    <button type="submit">Send</button>
+  </form>
+</main>
+<script>
+  const log = document.getElementById('log');
+  function add(cls, text) {
+    const div = document.createElement('div');
+    div.className = 'msg ' + cls;
+    div.textContent = text;            // model output is untrusted: never innerHTML (threat T-13, OWASP LLM05)
+    log.appendChild(div);
+    return div;
+  }
+  async function sendFeedback(rating, data, question, box) {
+    await fetch('/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trace_id: data.trace_id, question, answer: data.answer, rating }) });
+    box.textContent = 'Thanks for the feedback.';
+  }
+  document.getElementById('ask').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const q = document.getElementById('q');
+    const question = q.value.trim();
+    if (!question) return;
+    add('you', 'You: ' + question);
+    q.value = '';
+    try {
+      const res = await fetch('/chat', { method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Member-Id': document.getElementById('member').value },
+        body: JSON.stringify({ question }) });
+      if (!res.ok) { add('error', 'Sorry, something went wrong (' + res.status + '). Please try again.'); return; }
+      const data = await res.json();
+      add('bot', data.answer);
+      const fb = document.createElement('div');
+      fb.className = 'fb';
+      for (const [label, rating] of [['Helpful', 'up'], ['Not helpful', 'down']]) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = label;
+        b.addEventListener('click', () => sendFeedback(rating, data, question, fb));
+        fb.appendChild(b);
+      }
+      log.appendChild(fb);
+    } catch (err) {
+      add('error', 'The copilot is not reachable right now.');
+    }
+  });
+</script>
+</body>
+</html>

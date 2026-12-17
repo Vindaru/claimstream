@@ -1,0 +1,3 @@
+# Each run is saved here; only the reviewed baseline is committed.
+*.json
+!baseline.json
