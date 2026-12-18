@@ -96,6 +96,31 @@ jobs:
           name: copilot-eval-runs
           path: claims-copilot/runs/*.json
 
+  risk-model:
+    # Claim-risk scoring model (classic ML, synthetic members): data, accuracy, slices, fairness, behaviour,
+    # explainability and drift tests, then the champion vs challenger release check. $0, no cloud.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: risk-model
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: risk-model/requirements.txt
+
+      - name: Install
+        run: pip install -r requirements.txt
+
+      - name: Model tests (every layer, including checks that must catch a broken model)
+        run: python -m pytest -q -p no:warnings
+
+      - name: Release check, champion vs challenger (fails if the champion no longer passes)
+        run: python model_eval.py
+
   copilot-e2e:
     # The chat API and web page, tested from the outside: Playwright UI tests (mocked API) and API/E2E tests
     # against the real FastAPI app with the fake model.
