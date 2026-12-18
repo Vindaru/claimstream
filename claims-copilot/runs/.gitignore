@@ -1,3 +1,5 @@
 # Each run is saved here; only the reviewed baseline is committed.
 *.json
 !baseline.json
+# A/B reports are run output too
+ab-*.md

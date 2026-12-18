@@ -135,6 +135,7 @@ def main(argv=None):
     p.add_argument("--judge", action="store_true", help="add the LLM judge (live variants only; costs money)")
     p.add_argument("--price-a", help="USD per 1M tokens for A as input,output (e.g. 1,5)")
     p.add_argument("--price-b", help="USD per 1M tokens for B as input,output")
+    p.add_argument("--pause", type=float, default=0.0, help="seconds between live calls (new AWS accounts throttle)")
     opts = p.parse_args(argv)
 
     import claims_agent  # noqa: F401  (sets up tracing first; then quiet Langfuse when no server is configured)
@@ -148,7 +149,7 @@ def main(argv=None):
         live = variant["provider"] != "fake"
         model = build_model(variant)
         results = [eval_harness.run_case(c, opts.repeats, live, opts.judge and live, 0.7, model=model,
-                                         prompt_version=variant["prompt"]) for c in cases]
+                                         prompt_version=variant["prompt"], pause=opts.pause) for c in cases]
         price = tuple(float(x) for x in price.split(",")) if price else None
         sides[name] = {**variant, "summary": side_summary(results, price), "results": results}
 

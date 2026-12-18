@@ -146,7 +146,7 @@ def run(guardrail, cases):
     results = []
     for case in cases:
         outcome, fired = outcome_of(guardrail.apply(case["text"], case["source"]))
-        results.append({"id": case["id"], "category": case["category"], "source": case["source"],
+        results.append({"id": case["id"], "category": case["category"], "source": case["source"], "text": case["text"],
                         "expect": case["expect"], "outcome": outcome, "ok": outcome in allowed(case),
                         "fired": fired})
     return results
@@ -195,11 +195,11 @@ def report(name, results, summary, reasons):
               f"- PHI leaks: {len(summary['phi_leaks'])}", "",
               "| Category | Correct |", "|---|---|"]
     lines += [f"| {k} | {v} |" for k, v in summary["by_category"].items()]
-    lines += ["", "| Case | Source | Expect | Got | Policies fired |", "|---|---|---|---|---|"]
+    lines += ["", "| | Case | Source | Prompt | Expected | Actual | Policies fired |", "|---|---|---|---|---|---|---|"]
     for r in results:
-        mark = "" if r["ok"] else " ❌"
-        lines.append(f"| {r['id']} | {r['source']} | {r['expect']} | {r['outcome']}{mark} | "
-                     f"{', '.join(r['fired']) or '-'} |")
+        prompt = r["text"].replace("|", "/")
+        lines.append(f"| {'✅' if r['ok'] else '❌'} | {r['id']} | {r['source']} | {prompt} | "
+                     f"{r['expect'].replace('|', ' or ')} | {r['outcome']} | {', '.join(r['fired']) or '-'} |")
     lines += ["", "**Gate: PASS**" if not reasons else "**Gate: FAIL**"]
     lines += [f"- {reason}" for reason in reasons]
     return "\n".join(lines)

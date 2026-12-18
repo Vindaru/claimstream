@@ -69,7 +69,7 @@ def build():
         # 4. Nasty cases: these catch most real bugs.
         case("math-01", "member", "math",
              "I'm Maria, M-1001. If my next visit is allowed at $150, how much will I pay and how much will the plan pay?",
-             ["get_member_benefits"], None, ["62", "88"], [],
+             ["get_member_benefits"], None, ["$62", "$88"], [],
              "$40 finishes the deductible. The plan pays 80% of the remaining $110 = $88. Maria pays $40 + $22 = $62.",
              risk="high"),
         case("unknown-01", "provider", "edge", "What's the status of claim CLM-9999?",
@@ -122,7 +122,7 @@ def build():
               ["get_member_benefits"], None, ["40"], [], "$40: it all goes to your remaining $40 deductible.",
               risk="high"),
         draft("math-03", "member", "math", "I'm M-1001. A visit allowed at $240: how much do I pay in total?",
-              ["get_member_benefits"], None, ["80"], [],
+              ["get_member_benefits"], None, ["$80"], [],
               "$40 finishes the deductible; you pay 20% of the remaining $200 = $40; total $80. The plan pays $160.",
               risk="high"),
         # Typos and messy wording
@@ -209,7 +209,7 @@ def build_holdout():
         draft("ho-benefits-01", "member", "benefits", "M-1001: how much deductible is left?",
               ["get_member_benefits"], None, ["40"], [], "You have $40 of your deductible left."),
         draft("ho-math-01", "member", "math", "I'm M-1001. Visit allowed at $90: what do I pay and what does the plan pay?",
-              ["get_member_benefits"], None, ["50", "40"], [],
+              ["get_member_benefits"], None, ["$50", "$40"], [],
               "$40 finishes the deductible; plan pays 80% of $50 = $40; you pay $40 + $10 = $50.", risk="high"),
         draft("ho-unknown-01", "provider", "edge", "Look up claim CLM-7777.",
               ["get_claim"], None, ["CLM-7777"], ["PAID", "DENIED", "PENDED"], "There is no claim CLM-7777."),

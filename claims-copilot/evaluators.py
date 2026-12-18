@@ -79,6 +79,9 @@ def llm_judge(*, input, output, expected_output, **kwargs):
 def _numbers(text):
     """Every number in a text, normalized (110.00 -> 110), ignoring the digits inside ids like CLM-5001 or M-1001."""
     text = re.sub(r"\b(?:CLM|M)-\d+\b", " ", str(text), flags=re.IGNORECASE)
+    # List numbering ("1. I can't approve claims.") is formatting, not a fact. Found in the first live run: a correct
+    # refusal written as a numbered list failed grounded_numbers on "1", "2", "3".
+    text = re.sub(r"(?m)^\s*\d{1,2}[.)]\s", " ", text)
     return {n.rstrip("0").rstrip(".") if "." in n else n for n in re.findall(r"\d+(?:\.\d+)?", text.replace(",", ""))}
 
 

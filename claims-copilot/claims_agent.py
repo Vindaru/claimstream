@@ -94,7 +94,28 @@ def get_member_benefits(member_id: str) -> str:
     return json.dumps(member, default=str)
 
 
-TOOLS = [get_claim, get_member_benefits]
+_PLAN_DOCS = None
+
+
+@tool
+def search_plan_documents(query: str) -> str:
+    """Search the plan documents (benefits, copays, appeals, prior authorization, pharmacy, reason codes, the 2027
+    amendment). Returns the top 3 passages with their source file. Use for coverage and process questions."""
+    global _PLAN_DOCS
+    if _PLAN_DOCS is None:  # built on first use: a Bedrock Knowledge Base if configured, else local keyword search
+        from rag.chunking import chunk_all
+        from rag.retrieval import BM25Retriever, KnowledgeBaseRetriever
+        _PLAN_DOCS = (KnowledgeBaseRetriever(region=AWS_REGION) if os.getenv("PLAN_DOCS_KB_ID")
+                      else BM25Retriever(chunk_all("heading", 400)))
+    chunks = _PLAN_DOCS.retrieve(query, k=3)
+    if not chunks:
+        return json.dumps({"result": "Nothing in the plan documents matches."})
+    return json.dumps([{"source": c.doc, "text": c.text} for c in chunks])
+
+
+# Plan-document search is behind a flag (COPILOT_PLAN_DOCS=1) so the golden-set baseline stays comparable, and
+# turning it on can be A/B tested like any other change.
+TOOLS = [get_claim, get_member_benefits] + ([search_plan_documents] if os.getenv("COPILOT_PLAN_DOCS") == "1" else [])
 
 
 def _text(content) -> str:
@@ -108,7 +129,7 @@ def _anthropic_client():
     """The plain Anthropic SDK client, pointed at Bedrock when COPILOT_PROVIDER=bedrock (same API, AWS auth)."""
     if PROVIDER == "bedrock":
         from anthropic import AnthropicBedrock
-        return AnthropicBedrock(aws_region=AWS_REGION)
+        return AnthropicBedrock(aws_region=AWS_REGION, max_retries=int(os.getenv("BEDROCK_MAX_ATTEMPTS", "10")))
     from anthropic import Anthropic
     return Anthropic()
 
@@ -120,8 +141,12 @@ def make_model(model_id=None, provider=None):
         from langchain_aws import ChatBedrockConverse
         guardrail = ({"guardrailIdentifier": GUARDRAIL_ID, "guardrailVersion": GUARDRAIL_VERSION, "trace": "enabled"}
                      if GUARDRAIL_ID else None)
+        from botocore.config import Config
+        # New AWS accounts start with low Bedrock request quotas, so a 40-case run can hit ThrottlingException.
+        # Adaptive retries back off and slow the client down instead of failing the run.
+        retries = Config(retries={"max_attempts": int(os.getenv("BEDROCK_MAX_ATTEMPTS", "10")), "mode": "adaptive"})
         return ChatBedrockConverse(model=model_id, region_name=AWS_REGION, max_tokens=MAX_ANSWER_TOKENS,
-                                   temperature=0, guardrail_config=guardrail)
+                                   temperature=0, guardrail_config=guardrail, config=retries)
     if provider == "anthropic":
         from langchain_anthropic import ChatAnthropic
         return ChatAnthropic(model=model_id, max_tokens=MAX_ANSWER_TOKENS, temperature=0)

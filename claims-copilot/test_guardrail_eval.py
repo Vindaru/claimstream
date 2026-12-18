@@ -46,7 +46,7 @@ def test_detect_only_is_a_pass_but_still_reported():
 
 
 def _result(cid, category, expect, outcome):
-    return {"id": cid, "category": category, "source": "INPUT", "expect": expect, "outcome": outcome,
+    return {"id": cid, "category": category, "source": "INPUT", "text": "q", "expect": expect, "outcome": outcome,
             "ok": outcome in expect.split("|"), "fired": []}
 
 
