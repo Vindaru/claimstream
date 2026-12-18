@@ -78,6 +78,14 @@ jobs:
           python rag_eval.py --min-recall 0.9
           python rag_eval.py --sweep
 
+      - name: LLM concepts, offline stand-ins (report only, $0)
+        # Re-ranking before/after, cosine traps, temperature and token estimates. See docs/aiqa/LLM_CONCEPTS.md.
+        run: |
+          python rag_eval.py --rerank-compare
+          python cosine_traps.py
+          python temperature_check.py
+          python token_cost_check.py count --offline
+
       - name: Golden-set eval through Langfuse experiments, offline fake (report only)
         run: python run_evals.py || echo "Offline fake scored below 12/12, as designed; see the scorecard above."
 

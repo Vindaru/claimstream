@@ -82,3 +82,6 @@ Vectors as the vector store.** OpenSearch Serverless has a minimum charge that r
 
 The IAM role that runs this needs `bedrock:Retrieve` on the knowledge base
 (`arn:aws:bedrock:<region>:<account>:knowledge-base/<KB_ID>`), in addition to the invoke permissions in BEDROCK.md.
+
+Next steps measured in [LLM_CONCEPTS.md](LLM_CONCEPTS.md): re-ranking, cosine similarity traps, temperature,
+real token counts and prompt caching.

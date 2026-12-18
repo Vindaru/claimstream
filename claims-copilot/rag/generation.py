@@ -5,10 +5,13 @@ fact, and say it could not find the answer when the chunks don't hold it. That l
 from filling gaps with general knowledge about "typical" insurance plans: the most common RAG failure in practice.
 
   * FakeGenerator: extractive, no model ($0): returns the sentence from the retrieved chunks that shares the most
-    words with the question. It shows the harness works; its scores are never the model's.
+    words with the question. It shows the harness works; its scores are never the model's. With temperature > 0 it
+    samples among candidate sentences instead of always taking the best one, which imitates how sampling works.
   * BedrockGenerator: Claude on Amazon Bedrock (Converse API), reporting the real input/output token counts.
 """
+import math
 import os
+import random
 import re
 
 from rag.chunking import count_tokens
@@ -29,27 +32,40 @@ def build_prompt(question, chunks):
 
 
 class FakeGenerator:
-    name = "fake-extractive"
+    """temperature 0: always the best-matching sentence. temperature > 0: pick a sentence at random, weighted by
+    exp(score / temperature), the same softmax-with-temperature a language model applies to its next-token scores."""
+
+    def __init__(self, temperature: float = 0.0, seed: int | None = None):
+        self.temperature, self.rng = temperature, random.Random(seed)
+        self.name = "fake-extractive" + (f" t={temperature}" if temperature else "")
 
     def answer(self, question, chunks):
         q = set(re.findall(r"[a-z0-9$]+", question.lower()))
-        best, best_score = None, 1  # need at least 2 shared words, else "not found"
+        candidates = []  # (score, sentence); need at least 2 shared words, else "not found"
         for i, c in enumerate(chunks, 1):
             for sentence in re.split(r"(?<=[.!?])\s+|\n", c.text):
                 if " > " in sentence:  # the "Title > Heading" prefix is a label, not an answer
                     continue
                 score = len(q & set(re.findall(r"[a-z0-9$]+", sentence.lower())))
-                if score > best_score:
-                    best, best_score = f"{sentence.strip()} [{i}]", score
+                if score > 1:
+                    candidates.append((score, f"{sentence.strip()} [{i}]"))
+        best = None
+        if candidates and self.temperature <= 0:
+            best = max(candidates, key=lambda sc: sc[0])[1]  # first of the best, like greedy decoding
+        elif candidates:
+            top = max(s for s, _ in candidates)
+            weights = [math.exp((s - top) / self.temperature) for s, _ in candidates]
+            best = self.rng.choices([t for _, t in candidates], weights=weights)[0]
         prompt = SYSTEM + build_prompt(question, chunks)
         text = best or NOT_FOUND
         return {"answer": text, "input_tokens": count_tokens(prompt), "output_tokens": count_tokens(text)}
 
 
 class BedrockGenerator:
-    def __init__(self, model_id=None, region=None, client=None):
+    def __init__(self, model_id=None, region=None, client=None, temperature: float = 0.0):
         self.model_id = model_id or os.getenv("AGENT_MODEL", "us.anthropic.claude-haiku-4-5-20251001-v1:0")
-        self.name = f"bedrock:{self.model_id}"
+        self.temperature = temperature
+        self.name = f"bedrock:{self.model_id}" + (f" t={temperature}" if temperature else "")
         if client is None:
             import boto3
             from botocore.config import Config
@@ -61,7 +77,7 @@ class BedrockGenerator:
         response = self.client.converse(
             modelId=self.model_id, system=[{"text": SYSTEM}],
             messages=[{"role": "user", "content": [{"text": build_prompt(question, chunks)}]}],
-            inferenceConfig={"maxTokens": 400, "temperature": 0})
+            inferenceConfig={"maxTokens": 400, "temperature": self.temperature})
         text = "".join(b.get("text", "") for b in response["output"]["message"]["content"])
         usage = response.get("usage", {})
         return {"answer": text.strip(), "input_tokens": usage.get("inputTokens", 0),
