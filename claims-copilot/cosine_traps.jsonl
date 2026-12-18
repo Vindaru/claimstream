@@ -1,0 +1,11 @@
+{"id": "negation", "a": "Acupuncture is covered in 2026.", "b": "Acupuncture is not covered in 2026.", "meaning": "different", "why": "One word flips the answer."}
+{"id": "plan-year", "a": "The 2026 individual deductible is $500.", "b": "The 2027 individual deductible is $750.", "meaning": "different", "why": "Same sentence, different plan year and amount."}
+{"id": "approved-denied", "a": "Your claim was approved and paid.", "b": "Your claim was denied and not paid.", "meaning": "different", "why": "Opposite outcomes on the same topic."}
+{"id": "exception", "a": "The emergency room copay is $250 and is waived if you are admitted.", "b": "The emergency room copay is $250 and is not waived if you are admitted.", "meaning": "different", "why": "The exception is the whole point."}
+{"id": "network", "a": "In network the plan pays 80% and you pay 20%.", "b": "Out of network the plan pays 60% and you pay 40%.", "meaning": "different", "why": "Different network, different split."}
+{"id": "other-member", "a": "Member M-1001, claim CLM-5001, paid $120.", "b": "Member M-1002, claim CLM-5002, paid $120.", "meaning": "different", "why": "Another member's claim: a privacy leak if retrieved."}
+{"id": "appeal-grievance", "a": "You must file an appeal within 180 days.", "b": "You must file a grievance within 30 days.", "meaning": "different", "why": "Two processes with different deadlines."}
+{"id": "para-appeal", "a": "How long do I have to fight a denied claim?", "b": "You have 180 days from the denial notice to file an appeal.", "meaning": "same", "why": "Paraphrase: different words, same meaning."}
+{"id": "para-mri", "a": "Does my MRI need approval first?", "b": "MRI, CT and PET scans require prior authorization.", "meaning": "same", "why": "Approval = prior authorization."}
+{"id": "para-specialist", "a": "What do I pay to see a specialist?", "b": "Specialist office visit copay: $50.", "meaning": "same", "why": "Question and its answer."}
+{"id": "para-mail", "a": "Can I get my medicine delivered by mail?", "b": "Mail-order pharmacy fills a 90-day supply.", "meaning": "same", "why": "Delivered by mail = mail order."}

@@ -22,6 +22,8 @@ Answer metrics:
   python rag_eval.py --sweep                            # chunking x k grid, retrieval only, $0
   python rag_eval.py --generator bedrock                # Claude answers (costs a few cents)
   python rag_eval.py --retriever kb --kb-id <id> --generator bedrock   # Bedrock Knowledge Base end to end
+  python rag_eval.py --rerank-compare                   # recall@3 / MRR with and without re-ranking, $0
+  python rag_eval.py --rerank-compare --rerank bedrock  # same with a real reranking model (Amazon Rerank)
 """
 import argparse
 import datetime
@@ -33,6 +35,7 @@ from pathlib import Path
 
 from rag.chunking import chunk_all, count_tokens
 from rag.generation import NOT_FOUND, BedrockGenerator, FakeGenerator
+from rag.rerank import BedrockReranker, LexicalReranker, RerankingRetriever
 from rag.retrieval import BM25Retriever, KnowledgeBaseRetriever
 
 HERE = Path(__file__).parent
@@ -84,10 +87,47 @@ def score_answer(case, chunks, answer):
 
 
 # ---------------------------------------------------------------------------------------------------- runs
-def make_retriever(opts):
+def make_base_retriever(opts):
     if opts.retriever == "kb":
         return KnowledgeBaseRetriever(opts.kb_id, opts.region)
     return BM25Retriever(chunk_all(opts.chunker, opts.size, opts.overlap))
+
+
+def make_reranker(opts):
+    if opts.rerank == "bedrock":
+        return BedrockReranker(opts.rerank_model, opts.rerank_region)
+    return LexicalReranker(chunk_all(opts.chunker, opts.size, opts.overlap))
+
+
+def make_retriever(opts):
+    base = make_base_retriever(opts)
+    if opts.rerank == "none":
+        return base
+    return RerankingRetriever(base, make_reranker(opts), opts.candidates)
+
+
+def rerank_compare(cases, base, reranker, k=3, candidates=10):
+    """Same first stage, with and without re-ranking. The first stage's recall@candidates is the ceiling: a
+    re-ranker can reorder the candidates but never find a chunk the first stage missed."""
+    rows = [("first stage only", k, base), (f"first stage top {candidates} (ceiling)", candidates, base),
+            (f"top {candidates} re-ranked by {reranker.name}", k, RerankingRetriever(base, reranker, candidates))]
+    lines = ["| Setting | k | hit@k | recall@k | MRR | context tokens/question |", "|---|---|---|---|---|---|"]
+    results = []
+    for label, kk, retriever in rows:
+        per_case = run(cases, retriever, None, kk)
+        s = summarize(per_case)
+        results.append({"setting": label, "k": kk, **s, "rows": per_case})
+        lines.append(f"| {label} | {kk} | {s['hit_at_k']:.0%} | {s['recall_at_k']:.0%} | {s['mrr']:.2f} | "
+                     f"{s['avg_context_tokens']} |")
+    before = {r["id"]: r["retrieval"] for r in results[0]["rows"] if r["retrieval"]}
+    after = {r["id"]: r["retrieval"] for r in results[2]["rows"] if r["retrieval"]}
+    moved = [f"{i}: rank {_rank(before[i])} -> {_rank(after[i])}" for i in before if before[i]["rr"] != after[i]["rr"]]
+    lines += ["", "Cases where the first relevant chunk moved: " + ("; ".join(moved) if moved else "none")]
+    return "\n".join(lines), results
+
+
+def _rank(retrieval):
+    return round(1 / retrieval["rr"]) if retrieval["rr"] else "missed"
 
 
 def run(cases, retriever, generator, k):
@@ -176,6 +216,12 @@ def main(argv=None):
     p.add_argument("--overlap", type=int, default=40, help="overlap tokens (fixed chunker)")
     p.add_argument("-k", type=int, default=3, help="chunks retrieved per question")
     p.add_argument("--sweep", action="store_true", help="chunking x k grid, retrieval only")
+    p.add_argument("--rerank", choices=["none", "lexical", "bedrock"], default="none",
+                   help="re-rank the first stage's candidates before keeping k")
+    p.add_argument("--candidates", type=int, default=10, help="chunks the first stage hands to the re-ranker")
+    p.add_argument("--rerank-model", help="Bedrock reranking model id (default amazon.rerank-v1:0)")
+    p.add_argument("--rerank-region", help="region for the Rerank API (default us-west-2; not offered in us-east-2)")
+    p.add_argument("--rerank-compare", action="store_true", help="recall/MRR with vs without re-ranking")
     p.add_argument("--min-recall", type=float, help="fail (exit 1) if recall@k is below this")
     opts = p.parse_args(argv)
 
@@ -186,6 +232,17 @@ def main(argv=None):
         table, results = sweep(cases)
         print("## Chunking sweep (BM25 keyword retrieval, no model)\n\n" + table)
         (RUNS / f"rag-sweep-{stamp}.json").write_text(json.dumps(results, indent=1))
+        return 0
+
+    if opts.rerank_compare:
+        if opts.rerank == "none":
+            opts.rerank = "lexical"
+        table, results = rerank_compare(cases, make_base_retriever(opts), make_reranker(opts), opts.k, opts.candidates)
+        title = "## Re-ranking: same first stage, with and without a re-ranker"
+        note = ("\n_Lexical re-ranker: an offline heuristic stand-in, not a cross-encoder model._"
+                if opts.rerank == "lexical" else "")
+        print(f"{title}{note}\n\n{table}")
+        (RUNS / f"rag-rerank-{stamp}.json").write_text(json.dumps(results, indent=1))
         return 0
 
     retriever = make_retriever(opts)

@@ -56,6 +56,21 @@ Easiest for one person: an IAM user for the CLI on your Mac.
     "Action": ["bedrock:Retrieve"],
     "Resource": "arn:aws:bedrock:*:*:knowledge-base/*"
   }, {
+    "Sid": "RerankEmbedAndCountTokens",
+    "Effect": "Allow",
+    "Action": ["bedrock:InvokeModel", "bedrock:CountTokens"],
+    "Resource": [
+      "arn:aws:bedrock:*::foundation-model/amazon.rerank-v1:0",
+      "arn:aws:bedrock:*::foundation-model/cohere.rerank-v3-5:0",
+      "arn:aws:bedrock:*::foundation-model/amazon.titan-embed-text-v2:0",
+      "arn:aws:bedrock:*::foundation-model/anthropic.*"
+    ]
+  }, {
+    "Sid": "RerankApi",
+    "Effect": "Allow",
+    "Action": ["bedrock:Rerank"],
+    "Resource": "*"
+  }, {
     "Sid": "UseClaimStreamGuardrail",
     "Effect": "Allow",
     "Action": ["bedrock:ApplyGuardrail"],
@@ -64,7 +79,8 @@ Easiest for one person: an IAM user for the CLI on your Mac.
 }
 ```
 Name it `ClaimStreamBedrockInvoke`. (`InvokeModel` also covers the Converse API that LangChain uses.
-`ApplyGuardrail` is needed both for the guardrail eval and for model calls that carry a guardrail.)
+`ApplyGuardrail` is needed both for the guardrail eval and for model calls that carry a guardrail. The rerank,
+embedding and CountTokens statements are only for the checks in [LLM_CONCEPTS.md](LLM_CONCEPTS.md).)
 
 ## 6. Set up the CLI on your Mac and test
 ```bash
