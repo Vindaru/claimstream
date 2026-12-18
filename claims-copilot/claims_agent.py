@@ -94,7 +94,28 @@ def get_member_benefits(member_id: str) -> str:
     return json.dumps(member, default=str)
 
 
-TOOLS = [get_claim, get_member_benefits]
+_PLAN_DOCS = None
+
+
+@tool
+def search_plan_documents(query: str) -> str:
+    """Search the plan documents (benefits, copays, appeals, prior authorization, pharmacy, reason codes, the 2027
+    amendment). Returns the top 3 passages with their source file. Use for coverage and process questions."""
+    global _PLAN_DOCS
+    if _PLAN_DOCS is None:  # built on first use: a Bedrock Knowledge Base if configured, else local keyword search
+        from rag.chunking import chunk_all
+        from rag.retrieval import BM25Retriever, KnowledgeBaseRetriever
+        _PLAN_DOCS = (KnowledgeBaseRetriever(region=AWS_REGION) if os.getenv("PLAN_DOCS_KB_ID")
+                      else BM25Retriever(chunk_all("heading", 400)))
+    chunks = _PLAN_DOCS.retrieve(query, k=3)
+    if not chunks:
+        return json.dumps({"result": "Nothing in the plan documents matches."})
+    return json.dumps([{"source": c.doc, "text": c.text} for c in chunks])
+
+
+# Plan-document search is behind a flag (COPILOT_PLAN_DOCS=1) so the golden-set baseline stays comparable, and
+# turning it on can be A/B tested like any other change.
+TOOLS = [get_claim, get_member_benefits] + ([search_plan_documents] if os.getenv("COPILOT_PLAN_DOCS") == "1" else [])
 
 
 def _text(content) -> str:

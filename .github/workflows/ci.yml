@@ -72,6 +72,12 @@ jobs:
         # Checks the harness itself (parsing, scoring, gate). Real guardrail numbers come from guardrail-eval.yml.
         run: python guardrail_eval.py
 
+      - name: Plan-documents RAG eval, offline (BM25 + extractive fake, $0)
+        # Fails if recall@3 of the default chunking drops below 90%; prints the chunking sweep for the record.
+        run: |
+          python rag_eval.py --min-recall 0.9
+          python rag_eval.py --sweep
+
       - name: Golden-set eval through Langfuse experiments, offline fake (report only)
         run: python run_evals.py || echo "Offline fake scored below 12/12, as designed; see the scorecard above."
 

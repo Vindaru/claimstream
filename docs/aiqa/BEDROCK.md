@@ -51,6 +51,11 @@ Easiest for one person: an IAM user for the CLI on your Mac.
       "arn:aws:bedrock:*:*:inference-profile/*anthropic.*"
     ]
   }, {
+    "Sid": "SearchPlanDocsKnowledgeBase",
+    "Effect": "Allow",
+    "Action": ["bedrock:Retrieve"],
+    "Resource": "arn:aws:bedrock:*:*:knowledge-base/*"
+  }, {
     "Sid": "UseClaimStreamGuardrail",
     "Effect": "Allow",
     "Action": ["bedrock:ApplyGuardrail"],
