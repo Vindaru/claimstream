@@ -2,173 +2,172 @@
 
 [![CI](https://github.com/Vindaru/claimstream/actions/workflows/ci.yml/badge.svg)](https://github.com/Vindaru/claimstream/actions/workflows/ci.yml)
 ![Java 21](https://img.shields.io/badge/java-21-orange)
+![Spring Boot 3.5](https://img.shields.io/badge/spring%20boot-3.5-brightgreen)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
 
-A healthcare **claims adjudication platform** in Java 21 / Spring Boot, plus **Claims Copilot**, a LangChain agent
-that explains claims to members and is **traced in Langfuse and graded against a golden set**. I am building it one
-milestone at a time to learn how large, event-driven systems are designed, tested and operated, and how to test an
-LLM feature that sits next to them. All member and claim data is synthetic.
+ClaimStream is an event-driven platform that decides healthcare claims, with an AI assistant that explains each
+decision to the member.
 
-> **Demo (2 min):** _video link coming soon_
+A provider submits a claim over REST. A rules engine checks coverage, duplicates and visit limits, prices each service,
+applies the deductible, and saves one decision: **paid**, **denied** or **pended** for a person to review. Members then
+ask **Claims Copilot** questions such as "Why was my claim denied?" and get an answer based on the saved decision.
 
-## What this project shows
+> All members, providers and claims in this repository are invented. The platform is a pilot and is not set up for real
+> health information.
 
-- **AI quality engineering:** a 40-case golden set (plus 10 held out) built from the rules engine (never from the
-  model), 6 deterministic checks plus an LLM-as-judge rubric, a CI gate against a saved baseline, Langfuse traces, datasets and experiments, and PHI masked
-  before any trace leaves the process. See [claims-copilot/](claims-copilot/README.md).
-- **Backend correctness:** an immutable domain model, a rules-engine adjudication chain, idempotent REST intake
-  (Postgres + Redis) proven with race-condition and 50-thread tests, and a 100k-claim batch benchmark across
-  single-thread, thread-pool and virtual-thread pipelines.
-- **Security:** signed login tokens on every API, ownership checks in code (someone else's claim looks like a missing
-  one), no default secrets, and a [threat model](security/THREAT_MODEL.md) that tracks what is still open.
-- **Test engineering:** Checkstyle, unit and Testcontainers integration tests in CI on every push, plus offline
-  copilot tests that need no API key.
+## Features
+
+**Claims processing**
+- Claim intake with idempotency keys: a retried request returns the first answer and never creates a second claim.
+- Rules for eligibility, duplicates, provider visit limits and medical necessity, then pricing from a fee schedule.
+- One deductible per member and plan year, chosen by the date of service.
+- Members, plans, providers and fees are kept in PostgreSQL, not in code.
+- Batch processing of 100,000 claims, with single-thread, thread-pool and virtual-thread modes.
+
+**Claims Copilot**
+- A LangChain agent on Claude, through Amazon Bedrock or the Anthropic API.
+- Four read-only tools: one claim, a member's claims, a member's benefits, and a cost estimate calculated in code.
+- Follow-up questions, and optional search over plan documents.
+
+**Reliability**
+- Events are saved in the same transaction as the claim (transactional outbox), then sent to Kafka.
+- If Redis is down, PostgreSQL takes over. If Kafka or the database is down, accepted claims wait and are decided later.
+- Messages that can't be processed go to a dead-letter topic and can be replayed.
+
+**Security and privacy**
+- Signed tokens and roles on every API. Members see only their own claims; someone else's claim looks like a missing one.
+- Social Security numbers, phone numbers, emails and birth dates typed in chat are removed before they reach the model.
+- Traces are masked before they leave the service.
 
 ## Architecture
 
-Solid boxes are built; dashed boxes are planned milestones.
-
 ```mermaid
 flowchart LR
-    subgraph Java["Java 21 / Spring Boot (built)"]
-        client[Client] --> intake[Intake Service<br/>REST + idempotency keys]
-        intake --> pg[(PostgreSQL)]
-        intake --> redis[(Redis)]
-        batch[Batch intake<br/>100k claims] --> engine
-        intake --> domain
-        batchfile[Batch file] --> batch
-        engine[Adjudication engine<br/>rules chain, pricing, benefits]
-        engine --> domain[Claims domain model]
-    end
-    subgraph AI["Claims Copilot, Python (built)"]
-        q[Member question] --> agent[LangChain agent<br/>Claude Haiku]
-        agent -- tools --> facts[get_claim<br/>list_member_claims<br/>get_member_benefits<br/>estimate_member_cost]
-        facts -.->|answers copied from| engine
-        agent --> mask[[PHI masking]] --> lf[(Langfuse<br/>traces, datasets, scores)]
-        golden[(Golden set<br/>45 cases + 10 held out)] --> evals[6 code checks<br/>+ LLM judge] --> lf
-        agent --> evals
-    end
-    intake -->|M5: outbox, claims.received| kafka[[Kafka claim events]]
-    kafka --> adj[Adjudication Service<br/>idempotent consumer] --> engine
+    provider[Provider] -->|submit claim| intake[Intake Service]
+    intake --> pg[(PostgreSQL)]
+    intake --> redis[(Redis)]
+    intake -->|claims.received| kafka[[Kafka]]
+    kafka --> adj[Adjudication Service]
+    adj --> engine[Rules engine]
+    adj --> pg
     adj -->|claims.adjudicated| kafka
-    kafka -.->|M8.5 planned| triage[LangGraph pend-queue triage]
-    triage -.->|advises| human[Human reviewer decides]
+    member[Member] -->|question| copilot[Claims Copilot]
+    copilot -->|read-only tools| adj
+    copilot --> claude[Claude]
+    copilot -->|masked traces, optional| langfuse[(Langfuse)]
 ```
 
-**The rule:** the Copilot *advises*, a person *decides*. It never changes a payment, and PHI is masked before any
-prompt or trace leaves the service. See [ADR-0004](docs/adr/0004-claims-copilot-ai-layer.md).
-
-## How it is tested
-
-[docs/QA_FRAMEWORK.md](docs/QA_FRAMEWORK.md): the whole test approach, layer by layer, with the red team and the known
-gaps. [docs/TEST_COVERAGE.md](docs/TEST_COVERAGE.md): all 232 cases and the test behind each.
-[docs/LEARNINGS.md](docs/LEARNINGS.md): what went wrong and what we changed.
-
-## Claims Copilot eval results
-
-| Run | Result | What it showed |
+| Service | What it does | Local port |
 |---|---|---|
-| Claude Haiku 4.5 on Bedrock, 2026-12-17 | **36 of 40** cases passed | Two wrong deductible sums, one missing reason code, and one correct refusal the grader misread (fixed). A tool now does the math in code, and prompt v3 (the default) tells the model to use it; **not re-run live yet**. |
-| Real Claude Haiku, 2026-10-28 (first 12 cases) | **10 of 12** cases passed | Both failures were **answer-key bugs**, not bot bugs: a date written as "September 30, 2026" instead of `2026-09-30`, and an injection case that wrongly expected a lookup the bot correctly refused. Both cases were fixed as v2 with a written `change_note`. |
-| Offline rule-based fake (runs free, every push) | 40 of 45 passed, by design | The fake is a deliberate "lazy student": the code checks catch its vague benefits answers and its lookups where it should have refused (prompt injection). |
-| Offline unit tests (`pytest`, no keys) | 197 passed, 52 skipped | PHI masking, authorization, login, cost math, RAG and the graders. The skipped tests need real Claude (`RUN_LLM_TESTS=1`) or the running stack. |
+| Intake Service | Accepts claims and publishes `claims.received` | 8080 |
+| Adjudication Service | Decides claims, stores decisions, publishes `claims.adjudicated` | 8081 |
+| Claims Copilot | Chat page and API | 8765 |
+| PostgreSQL, Redis, Kafka | Storage, idempotency cache, events | 5432, 6379, 9092 |
 
-The rule from that first real run: when a case fails, first ask "is the bot wrong or is the answer key wrong?", fix
-the key only with a written reason, and never loosen a case just to get green.
+The copilot only reads and explains. It can't change a claim or a payment. The main design decisions are in
+[docs/adr](docs/adr/).
 
-| Copilot feature | Status | AI technique |
-|---|---|---|
-| Claim explainer Q&A ("Why did I pay $110?") with 3 read-only tools | Built, traced, evaluated | LangChain `create_agent`, tool calling |
-| Fraud explainer for pended claims | Planned (M8.5) | Prompting, structured output |
-| Pend-queue triage agent with human-in-the-loop | Planned (M8.5) | LangGraph, tool calling |
-| Member Q&A over plan documents | Built and evaluated (26 cases), off by default (`COPILOT_PLAN_DOCS=1`); EOBs and pgvector planned (M8.5) | RAG: BM25 or a Bedrock Knowledge Base ([docs](docs/aiqa/RAG.md)) |
-| Appeal drafter | Planned (M8.5) | Prompt templates, guardrails |
+**Built with:** Java 21, Spring Boot, PostgreSQL, Flyway, Redis, Kafka, Python 3.12, FastAPI, LangChain, Claude, Langfuse,
+Testcontainers, Playwright, Docker Compose, Caddy, AWS CloudFormation.
 
 ## Quick start
 
-Prerequisites: JDK 21, Docker Desktop running.
+You need Docker with Compose. The copilot starts with a free stand-in for Claude, so no API key is needed.
 
 ```bash
-./mvnw verify                 # Checkstyle + unit + integration tests (Testcontainers)
-./scripts/make-env.sh         # once: writes random local secrets to .env (git-ignored)
-docker compose up -d --build  # Postgres, Redis, Kafka + Intake and Adjudication services
-curl -s localhost:8080/actuator/health
-curl -s localhost:8080/api/v1/platform
-# Sign in as Dr. Patel's office (needs the Python setup below; tokens last an hour)
-set -a; source .env; set +a
-TOKEN=$(cd claims-copilot && python auth.py provider --npi 1234567890)
-# M4: submit CLM-5002; run it twice and the second answer says Idempotent-Replayed: true
-curl -i -X POST localhost:8080/api/v1/claims -H 'Content-Type: application/json' -H 'Idempotency-Key: maria-5002' \
-  -H "Authorization: Bearer $TOKEN" \
-  -d '{"claimId":"CLM-5002","memberId":"M-1001","providerNpi":"1234567890","dateOfService":"2026-10-20",
+./scripts/make-env.sh          # writes random local secrets to .env, which git ignores
+docker compose up -d --build
+docker compose exec -e INTAKE_URL=http://intake-service:8080 copilot-api python seed_demo.py   # sample claims
+```
+
+Open <http://localhost:8765>, choose a member and ask "Why was CLM-5002 denied?"
+
+To use the real model, set `COPILOT_MODE=live` and `ANTHROPIC_API_KEY` in `.env`, then run `docker compose up -d` again.
+For Amazon Bedrock, see [docs/aiqa/BEDROCK.md](docs/aiqa/BEDROCK.md).
+
+Stop with `docker compose down`. Adding `-v` also deletes the local data.
+
+## API
+
+Every request needs `Authorization: Bearer <token>`. For local use, make a token for a role:
+
+```bash
+TOKEN=$(docker compose exec -T copilot-api python auth.py provider --npi 1234567890)
+
+curl -i -X POST localhost:8080/api/v1/claims \
+  -H "Authorization: Bearer $TOKEN" -H 'Idempotency-Key: visit-6001' -H 'Content-Type: application/json' \
+  -d '{"claimId":"CLM-6001","memberId":"M-1001","providerNpi":"1234567890","dateOfService":"2026-11-02",
        "lines":[{"lineNumber":1,"cptCode":"99213","billed":150.00}]}'
-# M5: the claim is decided asynchronously by the Adjudication Service, via Kafka
-docker compose exec postgres psql -U claimstream -c "select claim_id, status, reason_code from adjudication.adjudications"
-docker compose down
-
-# Claims Copilot eval lab, offline and free (Python 3.12)
-cd claims-copilot && pip install -r requirements.txt && python build_golden_set.py && python run_evals.py && cd ..
-
-# M3: batch intake benchmark (100k claims through 3 threading models)
-./mvnw -q -pl batch-intake -am package -DskipTests && java -jar batch-intake/target/batch-intake.jar
 ```
 
-Upgrading from a version without `.env`? Your old Postgres volume still has the old password: `docker compose down -v`
-deletes the local data and starts clean.
-
-All ports are open on 127.0.0.1 only.
-
-| Service | Port |
-|---|---|
-| Intake Service | 8080 |
-| Adjudication Service | 8081 |
-| Claims Copilot (chat page) | 8765 |
-| PostgreSQL (user `claimstream`, password in `.env`) | 5432 |
-| Redis | 6379 |
-| Kafka (host listener) | 9092 |
-
-## Repository layout
-
-```
-claimstream/
-├── pom.xml                  # parent POM: Java 21, Spring Boot 3.5, Checkstyle
-├── claims-domain/           # plain-Java domain model: Money, Member, Claim...
-├── adjudication-engine/     # rules chain, pricing, benefits, claim lifecycle
-├── batch-intake/            # 100k-claim batch file: single thread vs thread pool vs virtual threads
-├── event-outbox/            # transactional outbox + Kafka relay, shared by services (M5)
-├── intake-service/          # REST intake with idempotency keys (Postgres + Redis), publishes claims.received
-├── adjudication-service/    # consumes claims.received, runs the rules, publishes claims.adjudicated (M5)
-├── claims-copilot/          # Python LangChain agent + Langfuse tracing and evals
-├── eval-system/             # evaluation controller: scores every agent step on every run, CI gate (eval-system/README.md)
-├── risk-model/              # claim-risk scoring model: layered ML tests, champion vs challenger
-├── deploy/                  # one-server AWS pilot: CloudFormation, HTTPS, setup ([guide](docs/DEPLOY.md))
-├── scripts/make-env.sh      # random local secrets for docker compose
-├── config/checkstyle/       # code style rules
-├── docker-compose.yml       # local stack
-├── .github/workflows/ci.yml # CI: style → compile → tests → image
-├── .github/workflows/eval-gate.yml # eval-system tests + quality gate
-├── security/                # threat model, garak and PyRIT configs
-└── docs/
-    ├── aiqa/                # copilot system card, Bedrock setup
-    └── adr/                 # architecture decision records
-```
-
-## Milestones
-
-| # | Topic | Status |
+| Endpoint | Service | Who can call it |
 |---|---|---|
-| M0 | Big picture & setup | ✅ |
-| M1 | Domain model (OOD) | ✅ |
-| M2 | Adjudication rules engine (design patterns) | ✅ |
-| M3 | Batch intake (multi-threading) | ✅ |
-| M4 | Idempotency & concurrency correctness | ✅ |
-| M5 | Event-driven services (Kafka, outbox) | ✅ |
-| M6 | Reliability (timeouts, retries, circuit breaker, gRPC) | |
-| M7 | Distributed transactions (saga) | |
-| M8 | Fraud detection | |
-| **M8.5** | **🤖 Claims Copilot: LangChain / LangGraph agent, tools, RAG on pgvector** | eval lab ✅ and plan-document RAG ✅ (offline); triage agent, fraud explainer and appeal drafter planned |
-| M9 | Scaling & performance | |
-| M10 | Observability & operations | |
-| M11 | SDLC wrap-up | |
+| `POST /api/v1/claims` | Intake | Provider (own claims), service |
+| `GET /api/v1/claims/{id}` | Intake | Whoever may see that claim |
+| `GET /api/v1/decisions/{id}` | Adjudication | Service, reviewer |
+| `GET /api/v1/members/{id}/decisions` | Adjudication | Service, reviewer |
+| `GET /api/v1/members/{id}/benefits?on=YYYY-MM-DD` | Adjudication | Service, reviewer |
+| `POST /api/v1/dead-letters/replay` | Adjudication | Service |
+| `POST /chat` | Copilot | Member |
 
-Design decisions are recorded in [`docs/adr/`](docs/adr/).
+## Testing
+
+```bash
+./mvnw verify                                                             # Java, needs JDK 21 and Docker
+cd claims-copilot && pip install -r requirements.txt && python -m pytest  # Python, no API key needed
+```
+
+| Layer | What it checks |
+|---|---|
+| Unit and integration | 176 Java tests, with real PostgreSQL, Redis and Kafka, and 197 Python tests |
+| Decision replay | 1,918 claims with known answers, compared to the cent |
+| Copilot evaluation | 45 questions plus 10 held out, graded by code checks and optionally by a second model |
+| Security | Access control, prompt injection and privacy cases, and a [threat model](security/THREAT_MODEL.md) |
+| Browser and end to end | 18 Playwright tests, and 7 tests from claim to answer on the full stack |
+
+These run on every push, with the stand-in model. The latest full run on real Claude passed 36 of 40 questions, on
+2026-12-17 with an earlier prompt; the current prompt has not been measured on Claude yet.
+
+See the [QA framework](docs/QA_FRAMEWORK.md) and the [coverage of all 232 test cases](docs/TEST_COVERAGE.md).
+
+## Deployment
+
+The pilot runs on one AWS server. CloudFormation creates it, Docker Compose runs the services, and Caddy provides HTTPS.
+Follow the [deployment guide](docs/DEPLOY.md).
+
+## Project structure
+
+```
+claims-domain/          Domain model: money, members, claims
+adjudication-engine/    Rules, pricing and benefits, without any framework
+adjudication-service/   Kafka consumer, decision storage and decision API
+intake-service/         Claim submission API
+event-outbox/           Transactional outbox shared by both services
+batch-intake/           Batch processing and threading benchmark
+claims-copilot/         AI assistant, chat page and evaluations
+eval-system/            Separate evaluation harness for a multi-step claims agent
+risk-model/             Claim-risk scoring model and its tests
+testdata/               Invented members, providers and claims with expected decisions
+deploy/                 AWS template, HTTPS settings and server setup
+security/               Threat model and red-team settings
+docs/                   Design decisions, QA, AI and deployment guides
+```
+
+## Known limitations
+
+- It runs on a single server, with no automatic backups or alerts yet.
+- Pended claims are not retried automatically, and there is no review screen for them.
+- A duplicate service inside a larger claim is not detected, and out-of-network charges have no cap.
+- A street address, or a name the member types in chat, is not removed before the question reaches the model.
+
+## Documentation
+
+| Topic | Where |
+|---|---|
+| Design decisions | [docs/adr](docs/adr/) |
+| Deployment and operations | [docs/DEPLOY.md](docs/DEPLOY.md) |
+| QA approach and coverage | [docs/QA_FRAMEWORK.md](docs/QA_FRAMEWORK.md), [docs/TEST_COVERAGE.md](docs/TEST_COVERAGE.md) |
+| Threat model | [security/THREAT_MODEL.md](security/THREAT_MODEL.md) |
+| Copilot system card | [docs/aiqa/SYSTEM_CARD.md](docs/aiqa/SYSTEM_CARD.md) |
+| Copilot evaluations | [claims-copilot/README.md](claims-copilot/README.md) |
+| Plan document search | [docs/aiqa/RAG.md](docs/aiqa/RAG.md) |
