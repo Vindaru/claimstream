@@ -14,6 +14,9 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
+      # Redis is only the fast path. Without these, a frozen Redis holds every claim for a minute per command.
+      timeout: 500ms
+      connect-timeout: 500ms
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
     producer:

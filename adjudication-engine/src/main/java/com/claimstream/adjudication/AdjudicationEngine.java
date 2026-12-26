@@ -89,10 +89,11 @@ public final class AdjudicationEngine {
         }
         lifecycle = lifecycle.moveTo(ClaimStatus.PRICED);
 
-        Member member = members.find(claim.memberId()).orElseThrow(); // the eligibility rule already found them
+        // The eligibility rule already found them.
+        Member member = members.find(claim.memberId(), claim.dateOfService()).orElseThrow();
         BenefitBreakdown breakdown = benefits.calculate(member, allowed);
         lifecycle = lifecycle.moveTo(ClaimStatus.ADJUDICATED);
-        members.save(member.withDeductibleApplied(breakdown.toDeductible()));
+        members.save(member.withDeductibleApplied(breakdown.toDeductible()), claim.dateOfService());
 
         // M2 marks the claim paid straight away; M7 replaces this with a payment saga.
         lifecycle = lifecycle.moveTo(ClaimStatus.PAID);

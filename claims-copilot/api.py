@@ -30,6 +30,7 @@ from pydantic import BaseModel, Field
 import auth
 import claims_agent
 import claims_source
+import tracing
 from claimstream_facts import MEMBERS
 
 MAX_BODY = 8_000            # bytes: refuse giant prompts (OWASP LLM10 unbounded consumption)
@@ -213,22 +214,27 @@ def chat(body: ChatIn, caller: dict = Depends(signed_in_member)):
     limit(LIMITER, caller.get("tester") or member_id, "Too many questions. Please wait a minute and try again.")
     limit(DAILY_LIMITER, "everyone", "The demo has reached its question limit for today. Please try again tomorrow.")
     started = time.perf_counter()
+    question = tracing.remove_identifiers(body.question)  # an SSN or phone number typed here goes no further
     # The key starts with who is signed in, so knowing someone's conversation id gives nothing.
     talk = (member_id, caller.get("tester"), body.conversation_id) if body.conversation_id else None
-    out = claims_agent.ask(body.question, member_id=member_id, channel="member-portal", fake=not live(),
+    out = claims_agent.ask(question, member_id=member_id, channel="member-portal", fake=not live(),
                            session_id=body.conversation_id, history=CONVERSATIONS.history(talk) if talk else None)
     if talk and out["answer"]:
-        CONVERSATIONS.add(talk, body.question, out["answer"])
+        CONVERSATIONS.add(talk, question, out["answer"])
     return {"answer": out["answer"], "tools": out["tools"], "trace_id": out.get("trace_id"),
             "latency_ms": round((time.perf_counter() - started) * 1000, 1)}
 
 
 @app.post("/feedback")
 def feedback(body: FeedbackIn, caller: dict = Depends(signed_in_member)):
-    """Thumbs up/down. Stored without the member id (PHI); the trace id links it to the masked Langfuse trace."""
+    """Thumbs up/down. Stored without names, ids or anything else that says who it was; the trace id links it to the
+    masked Langfuse trace."""
+    claims_agent.learn_name(caller["member_id"])  # so the mask below knows it
+    said = body.model_dump()
+    said |= {field: tracing.mask_phi(data=said[field]) for field in ("question", "answer", "comment")}
     FEEDBACK_FILE.parent.mkdir(parents=True, exist_ok=True)
     row = {"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "app_version": claims_agent.APP_VERSION,
-           "tester": caller.get("tester"), **body.model_dump()}
+           "tester": caller.get("tester"), **said}
     with FEEDBACK_FILE.open("a") as f:
         f.write(json.dumps(row) + "\n")
     return {"stored": True}

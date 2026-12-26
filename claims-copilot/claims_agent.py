@@ -85,6 +85,15 @@ def _member_or_caller(member_id: str) -> str:
     return (member_id or "").strip().upper() or _CALLER_MEMBER_ID.get() or ""
 
 
+def _without_identity(record) -> str:
+    """What a tool gives Claude. Who the member is adds nothing to an answer, so it stays in this process."""
+    def clean(value):
+        if isinstance(value, dict):
+            return {k: clean(v) for k, v in value.items() if k not in ("member", "name", "dob")}
+        return [clean(v) for v in value] if isinstance(value, list) else value
+    return json.dumps(clean(record), default=str)
+
+
 @tool
 def get_claim(claim_id: str) -> str:
     """Look up one ClaimStream claim by id (like CLM-5001): status, reason code, amounts and explanation."""
@@ -94,7 +103,7 @@ def get_claim(claim_id: str) -> str:
         return json.dumps({"error": _UNAVAILABLE})
     if not claim or not _caller_may_see(claim["member_id"]):
         return json.dumps({"error": _NOT_FOUND.format(kind="claim", id=claim_id)})
-    return json.dumps(claim, default=str)
+    return _without_identity(claim)
 
 
 @tool
@@ -110,7 +119,7 @@ def list_member_claims(member_id: str = "") -> str:
         claims = claims_source.SOURCE.claims_of(key)
     except claims_source.SourceUnavailable:
         return json.dumps({"error": _UNAVAILABLE})
-    return json.dumps({"claims": claims}, default=str)
+    return _without_identity({"claims": claims})
 
 
 @tool
@@ -128,7 +137,7 @@ def get_member_benefits(member_id: str = "") -> str:
         return json.dumps({"error": _UNAVAILABLE})
     if not member:
         return json.dumps({"error": _NOT_FOUND.format(kind="member", id=member_id)})
-    return json.dumps(member, default=str)
+    return _without_identity(member)
 
 
 MAX_ALLOWED = Decimal("1000000")  # refuse absurd amounts instead of doing math on them
@@ -237,7 +246,7 @@ def route_intent(question: str) -> str:
             "claim-status" if "clm-" in q else "other")
 
 
-def _learn_name(member_id):
+def learn_name(member_id):
     """People introduce themselves in the question, which is traced before any tool looks them up. Looking them up first
     lets the trace mask their name. If the claims system is down, only names seen before are masked."""
     try:
@@ -256,8 +265,10 @@ def ask(question: str, session_id=None, member_id=None, channel="member-portal",
     fake=True swaps Claude for free rule-based stand-ins (fakes.py): same agent, same tools, same trace shape, $0.
     langchain_tracing=False turns off the LangChain callback, so you can compare with manual-only tracing.
     """
+    question = tracing.remove_identifiers(question)
+    history = [{**said, "content": tracing.remove_identifiers(said["content"])} for said in history or []]
     if member_id and tracing.leaves_this_process():
-        _learn_name(member_id)
+        learn_name(member_id)
     langfuse = get_client()
     langfuse.update_current_span(input={"question": question})  # capture_input=False: we choose what's recorded
 

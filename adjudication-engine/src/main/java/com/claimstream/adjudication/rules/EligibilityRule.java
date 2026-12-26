@@ -19,7 +19,7 @@ public final class EligibilityRule implements AdjudicationRule {
     public RuleOutcome evaluate(Claim claim) {
         Optional<Member> member;
         try {
-            member = members.find(claim.memberId());
+            member = members.find(claim.memberId(), claim.dateOfService());
         } catch (EligibilityUnavailableException e) {
             return RuleOutcome.pend("ELIGIBILITY_UNAVAILABLE", e.getMessage());
         }

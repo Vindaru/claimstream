@@ -22,6 +22,26 @@ Things that went wrong or surprised us, what we changed, and the rule we took fr
 - **Trying to break it finds more than planned.** A load script with a wrong field name showed that the API answered
   with internal Java error text.
 
+## Outages, money and privacy (2026-12-26, second review)
+
+| What happened | Why | What we changed | Rule |
+|---|---|---|---|
+| With Redis frozen, one claim took two minutes | Our "Redis is down" test used a mock that failed **at once**. A real one goes silent, and the client waits a minute per command. | Half-second limits, and a test that freezes a real Redis | A mock fails politely. Test the outage with the real thing. |
+| One event too large for Kafka stopped every claim behind it | The batch was sent or not sent as a whole, for ever | Limits at the door (999 lines, 256 KB), and an event that can never go is set aside with the reason | Tell "not now" from "never", and never let one block all |
+| Claims sent during a database outage ended as dead letters after 4 seconds | Every error was treated alike | Wait for the database as long as it takes; only bad messages are set aside; a command to send them again | Retry what will heal. Set aside what won't. |
+| The deductible never started again in January | It was one number per member | One per member and plan year, by the date of the visit | Put New Year, leap day and "sent late" in every money test |
+| Two claims at once could use one deductible twice, or pay one visit twice | Each read the total before the other had saved | They wait for each other, per member and per provider and day | If two can read before one writes, test two at once |
+| An SSN typed into the chat went to Claude, the traces and the feedback file | We masked what **our system** knew, not what a **person** may type | Cleaned at the door. The tools no longer give Claude a name or birth date. | The best place to protect data is before it is sent |
+
+Two about the tests themselves:
+
+- **A new test that passes before the fix proves nothing.** The Redis test was green at once, because it was talking to a
+  different, healthy Redis. Now it first checks that it uses the one it is about to freeze.
+- **A flaky test is a bug too.** One UI test passed for hours, then failed every time: it released a gate that did not
+  exist yet. The page was fine. Find the race; don't press re-run.
+- **Someone else's expected answers are worth more than your own.** 1,918 decisions worked out separately, compared to
+  the cent, say more than a hundred tests written by the person who wrote the rules.
+
 ## Deploying
 
 | What happened | Why | What we changed | Rule |

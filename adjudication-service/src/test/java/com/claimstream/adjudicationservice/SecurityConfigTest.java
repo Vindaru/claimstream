@@ -2,6 +2,8 @@ package com.claimstream.adjudicationservice;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -36,7 +38,7 @@ class SecurityConfigTest {
 
     @Test
     void servicesAndReviewersMayRead() throws Exception {
-        when(members.find(SampleMembers.MARIA.id())).thenReturn(Optional.of(SampleMembers.MARIA));
+        when(members.find(eq(SampleMembers.MARIA.id()), any())).thenReturn(Optional.of(SampleMembers.MARIA));
         assertThat(statusFor(TestTokens.of("service", Map.of()))).isEqualTo(200);
         assertThat(statusFor(TestTokens.of("reviewer", Map.of()))).isEqualTo(200);
     }

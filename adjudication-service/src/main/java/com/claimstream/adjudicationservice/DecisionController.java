@@ -7,14 +7,16 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.regex.Pattern;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Read-only API for the Claims Copilot: what the rules engine decided, and a member's benefits right now.
+ * Read-only API for the Claims Copilot: what the rules engine decided, and a member's benefits in a plan year.
  *
  * <p>Internal only: the copilot's tools call it and enforce who may see what (a member sees only their own
  * claims), so this service must not be exposed to the internet (threat model T-01 / T-15). Ids are checked
@@ -30,14 +32,14 @@ public class DecisionController {
     /** Benefits as the copilot needs them. coverageEnd is null for open-ended coverage. */
     public record Benefits(String memberId, String name, String plan, BigDecimal deductible, BigDecimal deductibleMet,
                            BigDecimal deductibleRemaining, String planPaysAfterDeductible, String memberCoinsurance,
-                           LocalDate coverageEnd) {
+                           LocalDate coverageEnd, int planYear) {
 
-        static Benefits of(Member m) {
+        static Benefits of(Member m, LocalDate day) {
             BigDecimal share = m.plan().planShare().multiply(BigDecimal.valueOf(100)).stripTrailingZeros();
             BigDecimal memberShare = BigDecimal.valueOf(100).subtract(share).stripTrailingZeros();
             return new Benefits(m.id().value(), m.name(), m.plan().code(), m.plan().deductible().amount(),
                     m.deductibleMet().amount(), m.deductibleRemaining().amount(), share.toPlainString() + "%",
-                    memberShare.toPlainString() + "%", m.coverage().end());
+                    memberShare.toPlainString() + "%", m.coverage().end(), day.getYear());
         }
     }
 
@@ -66,11 +68,14 @@ public class DecisionController {
         return ResponseEntity.ok(decisions.forMember(memberId));
     }
 
+    /** @param on any day in the plan year asked about; today if left out */
     @GetMapping("/members/{memberId}/benefits")
-    public ResponseEntity<Benefits> benefits(@PathVariable String memberId) {
+    public ResponseEntity<Benefits> benefits(@PathVariable String memberId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate on) {
         if (!MEMBER_ID.matcher(memberId).matches()) {
             return ResponseEntity.notFound().build();
         }
-        return ResponseEntity.of(members.find(new MemberId(memberId)).map(Benefits::of));
+        LocalDate day = on == null ? LocalDate.now() : on;
+        return ResponseEntity.of(members.find(new MemberId(memberId), day).map(member -> Benefits.of(member, day)));
     }
 }

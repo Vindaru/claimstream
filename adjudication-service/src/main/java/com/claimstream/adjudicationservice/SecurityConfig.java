@@ -39,6 +39,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(calls -> calls
                         .requestMatchers("/actuator/health/**", "/actuator/info", "/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/**").hasAnyRole("service", "reviewer")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/dead-letters/replay").hasRole("service")
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(server -> server.jwt(jwt -> jwt.jwtAuthenticationConverter(roles())))
                 // No cookies or sessions: every call carries its own token, so there is nothing for CSRF to abuse.

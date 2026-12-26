@@ -11,10 +11,16 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class ApiErrorHandler {
 
-    @ExceptionHandler({InvalidClaimException.class, MissingRequestHeaderException.class,
-        HttpMessageNotReadableException.class})
+    @ExceptionHandler({InvalidClaimException.class, MissingRequestHeaderException.class})
     ProblemDetail badRequest(Exception e) {
         return problem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", e.getMessage());
+    }
+
+    /** The parser's own message names our Java classes, so the sender gets this one instead. */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ProblemDetail unreadable() {
+        return problem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                "The body is not a valid claim in JSON, or is too large");
     }
 
     @ExceptionHandler(NotYourNpiException.class)

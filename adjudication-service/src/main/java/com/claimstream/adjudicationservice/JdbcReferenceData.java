@@ -27,12 +27,20 @@ public class JdbcReferenceData implements MemberDirectory, ProviderDirectory, Fe
 
     // Capped at the plan's deductible, so lowering it can't leave a member with more met than there is to meet.
     private static final String MEMBER = """
-            SELECT m.name, m.coverage_start, m.coverage_end, p.code, p.deductible, p.plan_share,
-                   LEAST(m.opening_deductible_met + COALESCE(l.applied, 0), p.deductible) AS deductible_met
-            FROM members m
-            JOIN plans p ON p.code = m.plan_code
-            LEFT JOIN deductible_ledger l ON l.member_id = m.member_id
-            WHERE m.member_id = ?
+            SELECT name, coverage_start, coverage_end, code, deductible, plan_share,
+                   LEAST(opening + applied, deductible) AS deductible_met
+            FROM (SELECT m.name, m.coverage_start, m.coverage_end, p.code,
+                         COALESCE(a.deductible, p.deductible) AS deductible,
+                         COALESCE(a.plan_share, p.plan_share) AS plan_share,
+                         CASE WHEN m.opening_year = y.year THEN m.opening_deductible_met ELSE 0 END AS opening,
+                         COALESCE(l.applied, 0) AS applied
+                  FROM members m
+                  CROSS JOIN (SELECT CAST(? AS INTEGER) AS year) y
+                  JOIN plans p ON p.code = m.plan_code
+                  LEFT JOIN LATERAL (SELECT * FROM plan_amendments WHERE plan_code = p.code AND from_year <= y.year
+                                     ORDER BY from_year DESC LIMIT 1) a ON TRUE
+                  LEFT JOIN deductible_ledger l ON l.member_id = m.member_id AND l.plan_year = y.year
+                  WHERE m.member_id = ?) member_in_year
             """;
 
     private final JdbcTemplate jdbc;
@@ -42,22 +50,25 @@ public class JdbcReferenceData implements MemberDirectory, ProviderDirectory, Fe
     }
 
     @Override
-    public Optional<Member> find(MemberId id) {
+    public Optional<Member> find(MemberId id, LocalDate dateOfService) {
         return jdbc.query(MEMBER, (rs, i) -> new Member(id, rs.getString("name"),
                 new Plan(rs.getString("code"), new Money(rs.getBigDecimal("deductible")),
                         rs.getBigDecimal("plan_share")),
                 new CoveragePeriod(rs.getObject("coverage_start", LocalDate.class),
                         rs.getObject("coverage_end", LocalDate.class)),
-                new Money(rs.getBigDecimal("deductible_met"))), id.value()).stream().findFirst();
+                new Money(rs.getBigDecimal("deductible_met"))), dateOfService.getYear(), id.value())
+                .stream().findFirst();
     }
 
     /** Only the deductible can change here. Part of the claim's transaction, so it rolls back with the decision. */
     @Override
-    public void save(Member member) {
-        jdbc.update("INSERT INTO deductible_ledger (member_id, applied)"
-                        + " SELECT member_id, GREATEST(? - opening_deductible_met, 0) FROM members WHERE member_id = ?"
-                        + " ON CONFLICT (member_id) DO UPDATE SET applied = EXCLUDED.applied",
-                member.deductibleMet().amount(), member.id().value());
+    public void save(Member member, LocalDate dateOfService) {
+        int year = dateOfService.getYear();
+        jdbc.update("INSERT INTO deductible_ledger (member_id, plan_year, applied)"
+                        + " SELECT member_id, ?, GREATEST(? - CASE WHEN opening_year = ? THEN opening_deductible_met"
+                        + " ELSE 0 END, 0) FROM members WHERE member_id = ?"
+                        + " ON CONFLICT (member_id, plan_year) DO UPDATE SET applied = EXCLUDED.applied",
+                year, member.deductibleMet().amount(), year, member.id().value());
     }
 
     @Override

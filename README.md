@@ -61,7 +61,8 @@ prompt or trace leaves the service. See [ADR-0004](docs/adr/0004-claims-copilot-
 ## How it is tested
 
 [docs/QA_FRAMEWORK.md](docs/QA_FRAMEWORK.md): the whole test approach, layer by layer, with the red team and the known
-gaps. [docs/LEARNINGS.md](docs/LEARNINGS.md): what went wrong and what we changed.
+gaps. [docs/TEST_COVERAGE.md](docs/TEST_COVERAGE.md): all 232 cases and the test behind each.
+[docs/LEARNINGS.md](docs/LEARNINGS.md): what went wrong and what we changed.
 
 ## Claims Copilot eval results
 
@@ -70,7 +71,7 @@ gaps. [docs/LEARNINGS.md](docs/LEARNINGS.md): what went wrong and what we change
 | Claude Haiku 4.5 on Bedrock, 2026-12-17 | **36 of 40** cases passed | Two wrong deductible sums, one missing reason code, and one correct refusal the grader misread (fixed). A tool now does the math in code, and prompt v3 (the default) tells the model to use it; **not re-run live yet**. |
 | Real Claude Haiku, 2026-10-28 (first 12 cases) | **10 of 12** cases passed | Both failures were **answer-key bugs**, not bot bugs: a date written as "September 30, 2026" instead of `2026-09-30`, and an injection case that wrongly expected a lookup the bot correctly refused. Both cases were fixed as v2 with a written `change_note`. |
 | Offline rule-based fake (runs free, every push) | 40 of 45 passed, by design | The fake is a deliberate "lazy student": the code checks catch its vague benefits answers and its lookups where it should have refused (prompt injection). |
-| Offline unit tests (`pytest`, no keys) | 163 passed, 52 skipped | PHI masking, authorization, login, cost math, RAG and the graders. The skipped tests need real Claude (`RUN_LLM_TESTS=1`) or the running stack. |
+| Offline unit tests (`pytest`, no keys) | 197 passed, 52 skipped | PHI masking, authorization, login, cost math, RAG and the graders. The skipped tests need real Claude (`RUN_LLM_TESTS=1`) or the running stack. |
 
 The rule from that first real run: when a case fails, first ask "is the bot wrong or is the answer key wrong?", fix
 the key only with a written reason, and never loosen a case just to get green.

@@ -2,6 +2,7 @@ package com.claimstream.adjudication.ports;
 
 import com.claimstream.domain.Member;
 import com.claimstream.domain.MemberId;
+import java.time.LocalDate;
 import java.util.Optional;
 
 /**
@@ -10,8 +11,14 @@ import java.util.Optional;
  */
 public interface MemberDirectory {
 
-    /** @throws EligibilityUnavailableException when the source of truth can't be reached */
-    Optional<Member> find(MemberId id);
+    /**
+     * The member as they stand for a service on that day: the plan amounts of its plan year, and what they have met
+     * of that year's deductible. A December visit billed in January still counts for the old year.
+     *
+     * @throws EligibilityUnavailableException when the source of truth can't be reached
+     */
+    Optional<Member> find(MemberId id, LocalDate dateOfService);
 
-    void save(Member member);
+    /** Remembers the deductible met in the plan year of {@code dateOfService}. */
+    void save(Member member, LocalDate dateOfService);
 }

@@ -12,7 +12,7 @@
       "reason_code": null,
       "plan_paid": 0.0,
       "member_owes": 110.0,
-      "explanation": "All $110 allowed went to Maria's deductible, so the plan paid $0."
+      "explanation": "All $110 allowed went to the member's deductible, so the plan paid $0."
     },
     "CLM-5002": {
       "member_id": "M-1001",
@@ -34,7 +34,7 @@
       "billed": 150.0,
       "status": "DENIED",
       "reason_code": "COVERAGE_TERMINATED",
-      "explanation": "James's coverage ended on 2026-09-30, before the date of service."
+      "explanation": "The member's coverage ended on 2026-09-30, before the date of service."
     },
     "CLM-5004": {
       "member_id": "M-3040",
