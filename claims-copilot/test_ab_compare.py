@@ -43,5 +43,5 @@ def test_offline_prompt_ab_finds_the_difference(tmp_path, monkeypatch):
     report = next(tmp_path.glob("ab-*.md")).read_text()
     assert exit_code == 0
     assert "**B broke:** none" in report
-    for case_id in ("math-01", "injection-02"):
+    for case_id in ("injection-02", "injection-04"):
         assert case_id in report.split("**B fixed:**")[1].split("\n")[0]
