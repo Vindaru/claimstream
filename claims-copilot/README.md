@@ -109,7 +109,9 @@ privacy-01                  0.00          1.00          1.00          1.00     F
 9/12 cases passed  (LLM judge skipped)
 ```
 
-The fake can't do math, and it looked up data twice when it should have refused. The code checks caught all three.
+The fake couldn't do math, and it looked up data twice when it should have refused. The code checks caught all three.
+(That output is from the first 12 cases. Real Claude got the same math wrong on 2026-12-17, so the math now happens in
+the `estimate_member_cost` tool and the model only repeats its numbers.)
 
 First real run (Claude Haiku, 2026-10-28): 10/12. Both failures turned out to be **answer-key bugs**, not bot bugs:
 `denied-term-01` wanted the exact string `2026-09-30` but the correct answer said "September 30, 2026", and
@@ -161,7 +163,8 @@ Run `python run_evals.py --live` after each change (costs money; most exercises 
 
 | Step | Command |
 |---|---|
-| Serve the copilot (chat page at http://127.0.0.1:8765) | `COPILOT_MODE=fake python -m uvicorn api:app --port 8765` |
+| Serve the copilot (chat page at http://127.0.0.1:8765) | `DEMO_LOGIN=1 CLAIMSTREAM_JWT_SECRET=$(openssl rand -hex 32) python -m uvicorn api:app --port 8765` |
+| A login token for curl, garak or PyRIT (same secret as the server) | `python auth.py member --member-id M-1001` |
 | API + unit tests | `python -m pytest -q` |
 | Playwright UI + API tests | `cd e2e && npm ci && npx playwright test` |
 | Rebuild the golden sets (40 + 10 held out) | `python build_golden_set.py` |
@@ -170,8 +173,8 @@ Run `python run_evals.py --live` after each change (costs money; most exercises 
 | Accept a reviewed run as the new baseline | `python eval_harness.py --repeats 3 --save-baseline` |
 | Offline A/B: prompt v1 vs v2 on the same 40 cases | `python ab_compare.py --a fake@v1 --b fake@v2 --repeats 3` |
 | Live A/B on Bedrock (costs money; see `docs/aiqa/BEDROCK.md`) | `COPILOT_PROVIDER=bedrock python ab_compare.py --a "bedrock/<id>@v1" --b "bedrock/<id>@v2"` |
-| Container | `docker compose up copilot-api` |
-| Full claim lifecycle (submit → Kafka → rules engine → copilot answer) | `docker compose up -d --wait postgres redis kafka intake-service adjudication-service` then `CLAIMSTREAM_STACK=1 python -m pytest -q lifecycle/` |
+| Container | `../scripts/make-env.sh` once, then `docker compose up copilot-api` |
+| Full claim lifecycle (submit → Kafka → rules engine → copilot answer) | `docker compose up -d --wait postgres redis kafka intake-service adjudication-service` then `set -a; source ../.env; set +a; CLAIMSTREAM_STACK=1 python -m pytest -q lifecycle/` |
 
 **Where the tools read facts** (`claims_source.py`): by default the 5 fixed sample decisions in `claimstream_facts.py`
 (offline tests and evals). Set `ADJUDICATION_URL=http://localhost:8081` and they read the decisions the rules engine
