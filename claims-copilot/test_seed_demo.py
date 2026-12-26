@@ -2,6 +2,7 @@
 import json
 
 import httpx
+import pytest
 
 import auth
 import seed_demo
@@ -37,3 +38,27 @@ def test_running_it_again_is_harmless():
         return (httpx.Response(409) if request.method == "POST"
                 else httpx.Response(200, json={"status": "PAID", "reasonCode": None}))
     seed_demo.seed(httpx.Client(transport=httpx.MockTransport(services)), "http://intake", "http://adjudication")
+
+
+def test_it_waits_for_services_that_are_still_starting(monkeypatch):
+    """Seen on the first AWS deploy: the Java containers were up, but not listening yet."""
+    monkeypatch.setattr(seed_demo.time, "sleep", lambda s: None)
+    refused = {"POST": 3, "GET": 2}
+
+    def services(request):
+        if refused[request.method]:
+            refused[request.method] -= 1
+            raise httpx.ConnectError("Connection refused")
+        return (httpx.Response(201) if request.method == "POST"
+                else httpx.Response(200, json={"status": "PAID", "reasonCode": None}))
+    seed_demo.seed(httpx.Client(transport=httpx.MockTransport(services)), "http://intake", "http://adjudication")
+    assert refused == {"POST": 0, "GET": 0}
+
+
+def test_it_gives_up_with_a_clear_message_when_a_service_never_starts(monkeypatch):
+    monkeypatch.setattr(seed_demo, "WAIT_S", 0)
+
+    def services(request):
+        raise httpx.ConnectError("Connection refused")
+    with pytest.raises(RuntimeError, match="http://intake is not answering"):
+        seed_demo.seed(httpx.Client(transport=httpx.MockTransport(services)), "http://intake", "http://adjudication")
