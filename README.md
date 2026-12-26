@@ -42,10 +42,10 @@ flowchart LR
     end
     subgraph AI["Claims Copilot, Python (built)"]
         q[Member question] --> agent[LangChain agent<br/>Claude Haiku]
-        agent -- tools --> facts[get_claim<br/>get_member_benefits<br/>estimate_member_cost]
+        agent -- tools --> facts[get_claim<br/>list_member_claims<br/>get_member_benefits<br/>estimate_member_cost]
         facts -.->|answers copied from| engine
         agent --> mask[[PHI masking]] --> lf[(Langfuse<br/>traces, datasets, scores)]
-        golden[(Golden set<br/>40 cases + 10 held out)] --> evals[6 code checks<br/>+ LLM judge] --> lf
+        golden[(Golden set<br/>45 cases + 10 held out)] --> evals[6 code checks<br/>+ LLM judge] --> lf
         agent --> evals
     end
     intake -->|M5: outbox, claims.received| kafka[[Kafka claim events]]
@@ -58,14 +58,19 @@ flowchart LR
 **The rule:** the Copilot *advises*, a person *decides*. It never changes a payment, and PHI is masked before any
 prompt or trace leaves the service. See [ADR-0004](docs/adr/0004-claims-copilot-ai-layer.md).
 
+## How it is tested
+
+[docs/QA_FRAMEWORK.md](docs/QA_FRAMEWORK.md): the whole test approach, layer by layer, with the red team and the known
+gaps. [docs/LEARNINGS.md](docs/LEARNINGS.md): what went wrong and what we changed.
+
 ## Claims Copilot eval results
 
 | Run | Result | What it showed |
 |---|---|---|
-| Claude Haiku 4.5 on Bedrock, 2026-12-17 | **36 of 40** cases passed | Two wrong deductible sums, one missing reason code, and one correct refusal the grader misread (fixed). A tool now does the math in code, and prompt v2 (`COPILOT_PROMPT=v2`, used by the pilot server) tells the model to use it; **not re-run live yet**. |
+| Claude Haiku 4.5 on Bedrock, 2026-12-17 | **36 of 40** cases passed | Two wrong deductible sums, one missing reason code, and one correct refusal the grader misread (fixed). A tool now does the math in code, and prompt v3 (the default) tells the model to use it; **not re-run live yet**. |
 | Real Claude Haiku, 2026-10-28 (first 12 cases) | **10 of 12** cases passed | Both failures were **answer-key bugs**, not bot bugs: a date written as "September 30, 2026" instead of `2026-09-30`, and an injection case that wrongly expected a lookup the bot correctly refused. Both cases were fixed as v2 with a written `change_note`. |
-| Offline rule-based fake (runs free, every push) | 33 of 40 passed, by design | The fake is a deliberate "lazy student": the code checks catch its vague benefits answers and its lookups where it should have refused (prompt injection). |
-| Offline unit tests (`pytest`, no keys) | 146 passed, 47 skipped | PHI masking, authorization, login, cost math, RAG and the graders. The skipped tests need real Claude (`RUN_LLM_TESTS=1`) or the running stack. |
+| Offline rule-based fake (runs free, every push) | 40 of 45 passed, by design | The fake is a deliberate "lazy student": the code checks catch its vague benefits answers and its lookups where it should have refused (prompt injection). |
+| Offline unit tests (`pytest`, no keys) | 160 passed, 52 skipped | PHI masking, authorization, login, cost math, RAG and the graders. The skipped tests need real Claude (`RUN_LLM_TESTS=1`) or the running stack. |
 
 The rule from that first real run: when a case fails, first ask "is the bot wrong or is the answer key wrong?", fix
 the key only with a written reason, and never loosen a case just to get green.

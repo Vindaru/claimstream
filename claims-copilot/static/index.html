@@ -11,7 +11,7 @@
   #log { border: 1px solid #cbd2d9; border-radius: 8px; min-height: 200px; padding: 1rem; margin: 1rem 0; }
   .msg { margin: .5rem 0; }
   .you { font-weight: 600; }
-  .bot { background: #f0f4f8; padding: .5rem .75rem; border-radius: 6px; }
+  .bot { white-space: pre-wrap; background: #f0f4f8; padding: .5rem .75rem; border-radius: 6px; }
   .error { color: #b00020; }
   form { display: flex; gap: .5rem; }
   input[type=text] { flex: 1; padding: .6rem; font-size: 1rem; }
@@ -47,6 +47,19 @@
     log.appendChild(div);
     return div;
   }
+  // Shows **bold** as bold. Each piece is still added as text, so any other markup stays harmless text.
+  function addAnswer(text) {
+    const div = add('bot', '');
+    text.split(/\*\*(.+?)\*\*/g).forEach((part, i) => {
+      const node = document.createElement(i % 2 ? 'strong' : 'span');
+      node.textContent = part;
+      div.appendChild(node);
+    });
+  }
+  // Follow-up questions belong to this conversation. A new page or another member starts a new one.
+  const newConversation = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16)).join('');
+  let conversation = newConversation();
+  document.getElementById('member').addEventListener('change', () => { conversation = newConversation(); });
   // Demo sign-in: trades the chosen sample member for a login token. A real portal would send the user to its
   // identity provider instead; /demo-login only exists when the server runs with DEMO_LOGIN=1.
   const tokens = {};
@@ -92,16 +105,19 @@
     if (!question) return;
     add('you', 'You: ' + question);
     q.value = '';
+    const send = document.querySelector('#ask button');
+    const waiting = add('note', 'Looking that up…');
+    send.disabled = true;
     try {
       const headers = await authHeaders();
       if (!headers) { if (!invite) add('error', 'Sign-in is not available on this server.'); return; }
       const res = await fetch('/chat', { method: 'POST', headers,
-        body: JSON.stringify({ question }) });
+        body: JSON.stringify({ question, conversation_id: conversation }) });
       if (res.status === 401) tokens[invite ? 'invite' : document.getElementById('member').value] = null;  // expired: sign in again next time
       if (res.status === 429) { add('error', (await res.json()).detail); return; }
       if (!res.ok) { add('error', 'Sorry, something went wrong (' + res.status + '). Please try again.'); return; }
       const data = await res.json();
-      add('bot', data.answer);
+      addAnswer(data.answer);
       const fb = document.createElement('div');
       fb.className = 'fb';
       for (const [label, rating] of [['Helpful', 'up'], ['Not helpful', 'down']]) {
@@ -113,6 +129,9 @@
       log.appendChild(fb);
     } catch (err) {
       add('error', 'The copilot is not reachable right now.');
+    } finally {
+      waiting.remove();
+      send.disabled = false;
     }
   });
 </script>

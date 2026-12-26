@@ -89,7 +89,7 @@ jobs:
           python build_golden_set.py
           git diff --exit-code -- golden_set.jsonl golden_holdout.jsonl
 
-      - name: Eval gate, 40 cases x 3 repeats (fake model, $0)
+      - name: Eval gate, 45 cases x 3 repeats (fake model, $0)
         # Blocks the merge if a case that passes in runs/baseline.json now fails or flakes, a high-risk case
         # (privacy, injection, money) regresses, the pass rate drops below 50%, or p95 latency grows over 50%.
         run: python eval_harness.py --repeats 3
@@ -97,8 +97,8 @@ jobs:
       - name: Held-out set (report only)
         run: python eval_harness.py --set golden_holdout.jsonl --no-gate
 
-      - name: Offline A/B, prompt v1 vs v2 (fails only if v2 breaks a high-risk case)
-        run: python ab_compare.py --a fake@v1 --b fake@v2 --repeats 3
+      - name: Offline A/B, prompt v2 vs v3 (fails only if v3 breaks a high-risk case)
+        run: python ab_compare.py --a fake@v2 --b fake@v3 --repeats 3
 
       - name: Guardrail eval harness, offline fake guardrail ($0)
         # Checks the harness itself (parsing, scoring, gate). Real guardrail numbers come from guardrail-eval.yml.

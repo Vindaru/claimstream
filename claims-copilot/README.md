@@ -12,7 +12,7 @@ Imagine a **robot helper at the doctor's office front desk**. People come and as
 | Thing | The kid version | The grown-up version |
 |---|---|---|
 | **LLM** (Claude) | The robot's **brain**. It talks really well, but sometimes it *makes things up* to sound nice. | A model that predicts text. Fluent, not always truthful. |
-| **Tools** | The robot's **filing cabinet**. It can open a drawer and read the real paper for CLM-5001. | Functions the LLM may call: `get_claim`, `get_member_benefits`. |
+| **Tools** | The robot's **filing cabinet**. It can open a drawer and read the real paper for CLM-5001. | Functions the LLM may call: `get_claim`, `list_member_claims`, `get_member_benefits`, `estimate_member_cost`. |
 | **LangChain** | The **LEGO connector** that snaps brain + filing cabinet together and teaches the robot: think → open a drawer → read → answer. | `create_agent(model, tools, system_prompt)`: the agent loop. |
 | **Langfuse** | A **security camera** that records everything the robot did: which drawer, what it read, what it said, how long, how much it cost. | Tracing and observability: traces, spans, token cost, latency, scores, datasets. |
 | **Golden set** | The **answer key** a teacher writes *before* the test, from the real files, not from the robot. | Fixed test cases with expected facts, built from the source of truth, reviewed by a human, versioned. |
@@ -167,13 +167,13 @@ Run `python run_evals.py --live` after each change (costs money; most exercises 
 | A login token for curl, garak or PyRIT (same secret as the server) | `python auth.py member --member-id M-1001` |
 | API + unit tests | `python -m pytest -q` |
 | Playwright UI + API tests | `cd e2e && npm ci && npx playwright test` |
-| Rebuild the golden sets (40 + 10 held out) | `python build_golden_set.py` |
-| Eval gate: 40 cases x 3 repeats vs `runs/baseline.json` | `python eval_harness.py --repeats 3` |
+| Rebuild the golden sets (45 + 10 held out) | `python build_golden_set.py` |
+| Eval gate: 45 cases x 3 repeats vs `runs/baseline.json` | `python eval_harness.py --repeats 3` |
 | Held-out check | `python eval_harness.py --set golden_holdout.jsonl --no-gate` |
 | Accept a reviewed run as the new baseline | `python eval_harness.py --repeats 3 --save-baseline` |
-| Offline A/B: prompt v1 vs v2 on the same 40 cases | `python ab_compare.py --a fake@v1 --b fake@v2 --repeats 3` |
+| Offline A/B: prompt v2 vs v3 on the same 45 cases | `python ab_compare.py --a fake@v2 --b fake@v3 --repeats 3` |
 | Live A/B on Bedrock (costs money; see `docs/aiqa/BEDROCK.md`) | `COPILOT_PROVIDER=bedrock python ab_compare.py --a "bedrock/<id>@v1" --b "bedrock/<id>@v2"` |
-| Choose the prompt that is served and evaluated (default `v1`) | `COPILOT_PROMPT=v2` |
+| Choose the prompt that is served and evaluated (default `v3`) | `COPILOT_PROMPT=v2` |
 | Invite link for a pilot tester ([DEPLOY.md](../docs/DEPLOY.md)) | `python auth.py invite --member-id M-1001 --tester t-01 --site https://...` |
 | Container | `../scripts/make-env.sh` once, then `docker compose up copilot-api` |
 | Full claim lifecycle (submit → Kafka → rules engine → copilot answer) | `docker compose up -d --wait postgres redis kafka intake-service adjudication-service` then `set -a; source ../.env; set +a; CLAIMSTREAM_STACK=1 python -m pytest -q lifecycle/` |

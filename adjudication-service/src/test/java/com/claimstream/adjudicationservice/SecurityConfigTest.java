@@ -28,6 +28,9 @@ class SecurityConfigTest {
     @MockitoBean
     private DecisionStore store;
 
+    @MockitoBean
+    private DeductibleLedger ledger;
+
     @Test
     void servicesAndReviewersMayRead() throws Exception {
         assertThat(statusFor(TestTokens.of("service", Map.of()))).isEqualTo(200);

@@ -31,7 +31,7 @@ services:
       COPILOT_PROVIDER: bedrock   # credentials come from the server's IAM role: no AWS keys anywhere
       AWS_REGION: ${AWS_REGION:?run deploy/setup.sh first}
       AGENT_MODEL: ${AGENT_MODEL:?run deploy/setup.sh first}
-      COPILOT_PROMPT: ${COPILOT_PROMPT:-v2}   # v2 tells the model to use the cost tool and refuse changes
+      COPILOT_PROMPT: ${COPILOT_PROMPT:-v3}   # see claims_agent.py; earlier versions are for comparing
       GUARDRAIL_ID: ${GUARDRAIL_ID:-}
       GUARDRAIL_VERSION: ${GUARDRAIL_VERSION:-DRAFT}
       DEMO_LOGIN: "0"             # testers sign in with invite links instead

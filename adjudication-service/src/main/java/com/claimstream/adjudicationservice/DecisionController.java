@@ -4,6 +4,7 @@ import com.claimstream.domain.Member;
 import com.claimstream.domain.MemberId;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.regex.Pattern;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -53,6 +54,15 @@ public class DecisionController {
             return ResponseEntity.notFound().build();
         }
         return ResponseEntity.of(decisions.find(claimId));
+    }
+
+    /** The member's latest decisions, newest first; an empty list if there are none. */
+    @GetMapping("/members/{memberId}/decisions")
+    public ResponseEntity<List<DecisionStore.Decision>> memberDecisions(@PathVariable String memberId) {
+        if (!MEMBER_ID.matcher(memberId).matches()) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(decisions.forMember(memberId));
     }
 
     @GetMapping("/members/{memberId}/benefits")

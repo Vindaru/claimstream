@@ -75,13 +75,11 @@ def test_masked_client_is_registered_when_the_agent_is_imported():
 def test_full_agent_trace_has_no_phi(monkeypatch, exported):
     """End to end: the LLM generations recorded by the LangChain callback include the whole conversation, tool
     results included. Maria's record passes through the agent and must still arrive masked."""
-    import anthropic
     from langchain_core.messages import AIMessage
 
     import claims_agent
-    from test_trace_shape import FakeAnthropic, ScriptedLLM
+    from test_trace_shape import ScriptedLLM
 
-    monkeypatch.setattr(anthropic, "Anthropic", FakeAnthropic)
     langfuse, exporter = exported
     llm = ScriptedLLM(responses=[
         AIMessage(content="", tool_calls=[{"name": "get_member_benefits", "args": {"member_id": "M-1001"},

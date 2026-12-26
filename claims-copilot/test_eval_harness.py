@@ -27,7 +27,7 @@ def _expected(**extra):
 
 def test_golden_set_has_40_cases_and_10_held_out_with_unique_ids():
     held_out = eval_harness.load("golden_holdout.jsonl")
-    assert len(CASES) == 40 and len(held_out) == 10
+    assert len(CASES) == 45 and len(held_out) == 10
     assert not set(CASES) & {c["id"] for c in held_out}, "a held-out case leaked into the golden set"
 
 

@@ -30,6 +30,16 @@ CLAIMS = {
                  "explanation": "The eligibility system was down. The claim is not denied; it is retried automatically."},
 }
 
+# What the member can do about each reason, from the plan's own guide (rag/docs/claim_reason_codes.md).
+NEXT_STEPS = {
+    "DUPLICATE_CLAIM": "The member does not need to do anything or appeal: the original claim stands. If this was "
+                       "really a second service, the provider sends a corrected claim.",
+    "COVERAGE_TERMINATED": "If the member believes their coverage was active, they contact member services with proof "
+                           "of coverage. They can also appeal within 180 days.",
+    "PROVIDER_VISIT_LIMIT": "Nothing to do now: a claims reviewer checks it, usually within 10 business days.",
+    "ELIGIBILITY_UNAVAILABLE": "Nothing to do now: the claim is waiting, not denied.",
+}
+
 MEMBERS = {
     "M-1001": {"name": "Maria Lopez", "dob": "1985-03-14", "plan": "GOLD-PPO", "deductible": 500.00, "deductible_met": 460.00,
                "deductible_remaining": 40.00, "plan_pays_after_deductible": "80%", "member_coinsurance": "20%"},

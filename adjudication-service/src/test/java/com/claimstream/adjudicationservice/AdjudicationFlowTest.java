@@ -3,6 +3,9 @@ package com.claimstream.adjudicationservice;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.claimstream.domain.Member;
+import com.claimstream.domain.MemberId;
+import com.claimstream.domain.Money;
 import com.claimstream.domain.events.ClaimReceived;
 import com.claimstream.domain.events.Topics;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -48,6 +51,12 @@ class AdjudicationFlowTest {
     @Autowired
     private ObjectMapper json;
 
+    @Autowired
+    private DecisionStore decisions;
+
+    @Autowired
+    private DeductibleLedger ledger;
+
     @Test
     void mariasOfficeVisitIsPaidAndAnnounced() throws Exception {
         send(officeVisit("CLM-5001", "M-1001"));
@@ -62,6 +71,26 @@ class AdjudicationFlowTest {
         assertThat((BigDecimal) row.get("member_pays")).isEqualByComparingTo("110");
 
         assertThat(readUntilFound(Topics.CLAIMS_ADJUDICATED, "CLM-5001").value()).contains("PAID");
+
+        // A new ReferenceData is what a restarted service has: $350 + $110 met, so $40 left, not $150 again.
+        Member maria = new ReferenceData(ledger).find(new MemberId("M-1001")).orElseThrow();
+        assertThat(maria.deductibleRemaining()).isEqualTo(Money.of("40"));
+    }
+
+    @Test
+    void aDuplicateNamesTheClaimItRepeats() throws Exception {
+        send(officeVisit("CLM-5301", "M-9003"));
+        send(officeVisit("CLM-5302", "M-9003")); // same key, so decided second
+
+        await().atMost(WAIT).until(() -> status("CLM-5302") != null);
+        DecisionStore.Decision second = decisions.find("CLM-5302").orElseThrow();
+        assertThat(second.reasonCode()).isEqualTo("DUPLICATE_CLAIM");
+        assertThat(second.duplicateOf()).isEqualTo("CLM-5301");
+        assertThat(second.dateOfService()).isEqualTo(LocalDate.of(2026, 10, 20));
+        assertThat(decisions.find("CLM-5301").orElseThrow().duplicateOf()).isNull();
+        assertThat(decisions.forMember("M-9003")).extracting(DecisionStore.Decision::claimId)
+                .containsExactly("CLM-5302", "CLM-5301"); // newest first
+        assertThat(decisions.forMember("M-9999")).isEmpty();
     }
 
     @Test

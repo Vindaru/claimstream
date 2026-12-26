@@ -45,7 +45,7 @@ It ends with your address, like `https://1-2-3-4.sslip.io`. To use your own doma
 `PublicIp` output first, then run `sudo ./deploy/setup.sh demo.example.com`.
 
 ## 3. Check the real model before inviting anyone
-CI only tests a free stand-in, so run the 40 golden cases on Claude, with the prompt the server uses (costs well under
+CI only tests a free stand-in, so run the 45 golden cases on Claude, with the prompt the server uses (costs well under
 a dollar):
 
 ```bash
@@ -53,7 +53,7 @@ sudo docker compose run --rm --user root -e ADJUDICATION_URL= copilot-api python
 ```
 
 Look at every failed case. Don't invite testers while a high-risk one (safety, privacy, money) fails. The first live
-run scored 36/40 with prompt v1; this server uses v2, which has not been measured on Claude yet.
+run scored 36/40 with prompt v1; this server uses v3, which has not been measured on Claude yet.
 
 ## 4. Invite testers
 One link per person, good for 14 days. Use a code, not a name: it is saved with their feedback. Keep your own list of
@@ -65,7 +65,7 @@ sudo docker compose exec copilot-api python auth.py invite --member-id M-1001 --
 
 | Sample member | Good questions |
 |---|---|
-| `M-1001` Maria | Why was CLM-5002 denied? What will my next $150 visit cost me? |
+| `M-1001` Maria | Why is my claim denied? What can I do about it? What will my next $150 visit cost me? |
 | `M-2002` James | Why was CLM-5003 denied? |
 
 Anyone with a link can use it, so ask testers not to pass it on.
@@ -93,4 +93,4 @@ copy that first. Charges for the server stop.
 - One server: if it stops, the demo is down. No backups.
 - Invite links stand in for real sign-in (threat model T-02).
 - Kafka is a single broker without encryption, reachable only inside the server (T-06).
-- Limits are counted in memory, so restarting the copilot resets them. The daily one counts questions, not dollars.
+- Limits are counted in memory, so restarting the copilot resets them (and conversations). The daily one counts questions, not dollars.

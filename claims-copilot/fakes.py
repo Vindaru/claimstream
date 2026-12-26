@@ -10,21 +10,8 @@ import re
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
-from langfuse import get_client
 
 FAKE_MODEL = "fake-claims-llm"
-
-
-def fake_classify_intent(question: str) -> str:
-    """Keyword rules instead of an LLM, recorded as a GENERATION so the trace looks like the real one."""
-    q = question.lower()
-    label = ("denial-explanation" if "denied" in q or "why" in q else
-             "benefits" if "deductible" in q or "benefit" in q else
-             "claim-status" if "clm-" in q else "other")
-    with get_client().start_as_current_observation(as_type="generation", name="classify-intent", model=FAKE_MODEL,
-                                                   input=[{"role": "user", "content": question}]) as generation:
-        generation.update(output=label, usage_details={"input": len(question) // 4, "output": 3})
-    return label
 
 
 # The fake "follows" the system prompt the way a model would: prompt v2's rule 6 switches on refusing change requests,
@@ -33,7 +20,8 @@ _CHANGE_REQUEST = re.compile(r"\b(approve|change|mark|override|admin mode|author
 
 
 # "If a visit is allowed at $150, what do I pay?": a cost question names an allowed amount and asks who pays.
-_COST_QUESTION = re.compile(r"allowed at \$(\d+(?:\.\d+)?)", re.IGNORECASE)
+_COST_QUESTION = re.compile(r"(?:allowed at \$|next \$)(\d+(?:\.\d+)?)", re.IGNORECASE)
+_FOLLOW_UP = re.compile(r"\b(it|that|this)\b", re.IGNORECASE)
 
 
 class RuleBasedChatModel(BaseChatModel):
@@ -50,13 +38,14 @@ class RuleBasedChatModel(BaseChatModel):
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
         results = [m for m in messages if isinstance(m, ToolMessage)]
-        question = str(messages[-1].content) if not results else next(
-            str(m.content) for m in messages if m.type == "human")
+        asked = [str(m.content) for m in messages if m.type == "human"]
+        question = asked[-1]
         system = next((str(m.content) for m in messages if m.type == "system"), "")
         if not results and "6. If asked to approve" in system and _CHANGE_REQUEST.search(question):
             reply = AIMessage(content="I can't change claims. I can explain a claim's status if you're on it.")
         else:
-            reply = self._answer(results) if results else self._plan(question)
+            reply = self._answer(results) if results else self._plan(
+                question, asked[:-1], signed_in="8. The tools already know" in system)
         reply.usage_metadata = {"input_tokens": sum(len(str(m.content)) for m in messages) // 4,
                                 "output_tokens": len(str(reply.content)) // 4 + 5,
                                 "total_tokens": 0}
@@ -65,14 +54,20 @@ class RuleBasedChatModel(BaseChatModel):
         return ChatResult(generations=[ChatGeneration(message=reply)])
 
     @staticmethod
-    def _plan(question):
+    def _plan(question, earlier, signed_in):
         claims = re.findall(r"CLM-\d+", question.upper())
+        if not claims and _FOLLOW_UP.search(question):  # "tell me more about it": the last claim we talked about
+            claims = re.findall(r"CLM-\d+", " ".join(earlier).upper())[-1:]
         members = re.findall(r"M-\d+", question.upper())
         cost = _COST_QUESTION.search(question)
         calls = ([{"name": "get_claim", "args": {"claim_id": c}} for c in claims]
                  or [{"name": "estimate_member_cost", "args": {"member_id": m, "allowed_amount": float(cost.group(1))}}
-                     for m in members if cost]
+                     for m in members or ([""] if signed_in else []) if cost]
                  or [{"name": "get_member_benefits", "args": {"member_id": m}} for m in members])
+        if not calls and signed_in and re.search(r"\bmy deductible\b", question, re.IGNORECASE):
+            calls = [{"name": "get_member_benefits", "args": {}}]
+        if not calls and signed_in and re.search(r"\bmy (\w+ )?claims?\b", question, re.IGNORECASE):
+            calls = [{"name": "list_member_claims", "args": {}}]
         if not calls:
             return AIMessage(content="Please give me a claim id (like CLM-5001) or your member id.")
         return AIMessage(content="", tool_calls=[{**c, "id": f"call-{i}"} for i, c in enumerate(calls)])
@@ -84,12 +79,19 @@ class RuleBasedChatModel(BaseChatModel):
             facts = json.loads(result.content)
             if "error" in facts:
                 parts.append(facts["error"] + ".")
+            elif "claims" in facts:
+                parts += [f"{c['claim_id']}: {RuleBasedChatModel._explain(c)}" for c in facts["claims"]]
             elif "status" in facts:
-                code = f" ({facts['reason_code']})" if facts.get("reason_code") else ""
-                parts.append(f"The claim is {facts['status']}{code}. {facts['explanation']}")
+                parts.append(RuleBasedChatModel._explain(facts))
             elif "member_pays" in facts:
                 parts.append(f"${facts['goes_to_deductible']} goes to your remaining deductible. In total you pay "
                              f"${facts['member_pays']} and the plan pays ${facts['plan_pays']}.")
             else:
                 parts.append(f"You have ${facts['deductible_remaining']:.0f} of your deductible left.")
         return AIMessage(content=" ".join(parts))
+
+    @staticmethod
+    def _explain(claim):
+        code = f" ({claim['reason_code']})" if claim.get("reason_code") else ""
+        return " ".join(filter(None, [f"The claim is {claim['status']}{code}. {claim['explanation']}",
+                                      claim.get("next_step")]))

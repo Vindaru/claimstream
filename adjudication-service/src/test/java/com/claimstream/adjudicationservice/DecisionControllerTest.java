@@ -8,7 +8,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.claimstream.domain.MemberId;
+import com.claimstream.domain.Money;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -26,8 +29,10 @@ class DecisionControllerTest {
 
     private final DecisionStore store = Mockito.mock(DecisionStore.class);
 
+    private final DeductibleLedger ledger = Mockito.mock(DeductibleLedger.class);
+
     private final MockMvc mvc = MockMvcBuilders
-            .standaloneSetup(new DecisionController(store, new ReferenceData()))
+            .standaloneSetup(new DecisionController(store, new ReferenceData(ledger)))
             // Same JSON settings as the running app (Spring Boot writes dates as ISO strings, not arrays).
             .setMessageConverters(new MappingJackson2HttpMessageConverter(Jackson2ObjectMapperBuilder.json()
                     .featuresToDisable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS).build()))
@@ -36,7 +41,8 @@ class DecisionControllerTest {
     @Test
     void returnsTheSavedVerdict() throws Exception {
         when(store.find("CLM-5003")).thenReturn(Optional.of(new DecisionStore.Decision("CLM-5003", "M-2002",
-                "DENIED", "COVERAGE_TERMINATED", "Coverage ended", null, null, null, OffsetDateTime.now())));
+                "DENIED", "COVERAGE_TERMINATED", "Coverage ended", null, null, null, OffsetDateTime.now(),
+                null, null)));
 
         mvc.perform(get("/api/v1/decisions/CLM-5003"))
                 .andExpect(status().isOk())
@@ -65,6 +71,25 @@ class DecisionControllerTest {
                 .andExpect(jsonPath("$.deductibleRemaining").value(150.0))
                 .andExpect(jsonPath("$.planPaysAfterDeductible").value("80%"))
                 .andExpect(jsonPath("$.memberCoinsurance").value("20%"));
+    }
+
+    @Test
+    void whatMariaAlreadyPaidCounts() throws Exception {
+        when(ledger.applied(new MemberId("M-1001"))).thenReturn(Optional.of(Money.of("110")));
+        mvc.perform(get("/api/v1/members/M-1001/benefits"))
+                .andExpect(jsonPath("$.deductibleMet").value(460.0))
+                .andExpect(jsonPath("$.deductibleRemaining").value(40.0));
+    }
+
+    @Test
+    void listsAMembersDecisions() throws Exception {
+        when(store.forMember("M-1001")).thenReturn(List.of(new DecisionStore.Decision("CLM-5002", "M-1001", "DENIED",
+                "DUPLICATE_CLAIM", "dup", null, null, null, OffsetDateTime.now(), null, "CLM-5001")));
+        mvc.perform(get("/api/v1/members/M-1001/decisions"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].claimId").value("CLM-5002"))
+                .andExpect(jsonPath("$[0].duplicateOf").value("CLM-5001"));
+        mvc.perform(get("/api/v1/members/not-a-member/decisions")).andExpect(status().isNotFound());
     }
 
     @Test

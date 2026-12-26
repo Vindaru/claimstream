@@ -21,9 +21,9 @@ import org.springframework.stereotype.Component;
  * Members, providers and contracted rates, held in memory: the same cast as SampleData (Maria, James,
  * Dr. Patel, Quick Care), plus synthetic covered members for load tests.
  *
- * <p>Known shortcut, fixed later: M6 moves eligibility behind its own service, and M7 makes the deductible
- * update part of a saga. Until then deductibles live in this JVM's memory, so two instances or a restart
- * would each keep their own count.
+ * <p>Only the starting deductible is held here. What paid claims add to it is in Postgres
+ * ({@link DeductibleLedger}), so a restart keeps it. Known shortcut, fixed later: M6 moves eligibility behind its
+ * own service, and M7 makes the deductible update part of a saga.
  */
 @Component
 public class ReferenceData implements MemberDirectory, ProviderDirectory, FeeSchedule {
@@ -31,11 +31,13 @@ public class ReferenceData implements MemberDirectory, ProviderDirectory, FeeSch
     static final Plan GOLD_PPO = new Plan("GOLD-PPO", Money.of("500"), new BigDecimal("0.80"));
     private static final LocalDate PLAN_YEAR_START = LocalDate.of(2026, 1, 1);
 
+    private final DeductibleLedger ledger;
     private final Map<MemberId, Member> members = new ConcurrentHashMap<>();
     private final Map<Npi, Provider> providers = new ConcurrentHashMap<>();
     private final Map<String, Money> rates = new ConcurrentHashMap<>();
 
-    public ReferenceData() {
+    public ReferenceData(DeductibleLedger ledger) {
+        this.ledger = ledger;
         put(new Member(new MemberId("M-1001"), "Maria Lopez", GOLD_PPO,
                 CoveragePeriod.openFrom(PLAN_YEAR_START), Money.of("350")));
         put(new Member(new MemberId("M-2002"), "James Chen", GOLD_PPO,
@@ -46,12 +48,17 @@ public class ReferenceData implements MemberDirectory, ProviderDirectory, FeeSch
 
     @Override
     public Optional<Member> find(MemberId id) {
-        return Optional.ofNullable(members.computeIfAbsent(id, ReferenceData::syntheticPatient));
+        return starting(id).map(m -> ledger.applied(id).map(m::withDeductibleApplied).orElse(m));
     }
 
     @Override
     public void save(Member member) {
-        members.put(member.id(), member);
+        Member start = starting(member.id()).orElseThrow();
+        ledger.save(member.id(), member.deductibleMet().minus(start.deductibleMet()));
+    }
+
+    private Optional<Member> starting(MemberId id) {
+        return Optional.ofNullable(members.computeIfAbsent(id, ReferenceData::syntheticPatient));
     }
 
     @Override
