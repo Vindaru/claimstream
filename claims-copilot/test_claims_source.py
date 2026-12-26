@@ -4,6 +4,7 @@ import json
 import httpx
 import pytest
 
+import auth
 import claims_agent
 import claims_source
 
@@ -94,3 +95,15 @@ def test_source_from_env(monkeypatch):
     monkeypatch.setenv("CLAIMS_SOURCE", "http")
     with pytest.raises(RuntimeError):
         claims_source.from_env()
+
+
+def test_calls_carry_a_service_token():
+    """The decisions API refuses anonymous callers (threat model T-15), so the copilot signs in as a service."""
+    seen = []
+
+    def record(request):
+        seen.append(auth.verify(request.headers["Authorization"].removeprefix("Bearer ")))
+        return httpx.Response(404)
+    claims_source.HttpSource("http://adjudication:8081",
+                             client=httpx.Client(transport=httpx.MockTransport(record))).claim("CLM-1")
+    assert seen[0]["role"] == "service"

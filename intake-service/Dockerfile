@@ -21,5 +21,8 @@ RUN ./mvnw -q -B -pl intake-service -am package -DskipTests
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 COPY --from=build /src/intake-service/target/intake-service-*.jar app.jar
+# Non-root user (threat model T-09)
+RUN useradd --uid 10001 --no-create-home claimstream
+USER 10001
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]

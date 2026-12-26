@@ -39,6 +39,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!-- Login tokens (JWT): who is calling, checked before any controller runs -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+        </dependency>
         <!-- Data tier: PostgreSQL over JDBC, Redis -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

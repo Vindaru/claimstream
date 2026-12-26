@@ -69,6 +69,7 @@ class OutboxTest extends PostgresAndRedis {
     private void post(String key, String body) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setBearerAuth(ClaimSecurityTest.provider("1234567890"));
         headers.set("Idempotency-Key", key);
         http.postForEntity("/api/v1/claims", new HttpEntity<>(body, headers), String.class);
     }

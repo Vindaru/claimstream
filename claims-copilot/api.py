@@ -1,41 +1,90 @@
-"""copilot-api: the Claims Copilot as a web service (FastAPI). One container, three doors:
+"""copilot-api: the Claims Copilot as a web service (FastAPI). One container, five doors:
 
   GET  /           the member chat page (static/index.html)
-  POST /chat       {"question": "..."} + header X-Member-Id  ->  {"answer", "tools", "trace_id"}
+  POST /chat       {"question": "..."} + a member's login token  ->  {"answer", "tools", "trace_id"}
   POST /feedback   {"trace_id", "rating": "up"|"down", "comment"}  ->  stored for the feedback loop
+  POST /demo-login {"member_id"} -> {"token"}, for the sample members, only when DEMO_LOGIN=1
   GET  /health     liveness for Docker / ECS
 
   COPILOT_MODE=fake (default, $0) or live (real Claude, costs money)
   uvicorn api:app --host 127.0.0.1 --port 8765
 
-X-Member-Id stands in for the identity a real login token would carry (see security/THREAT_MODEL.md T-01, T-03):
-it is passed to ask() as the caller, and the tools enforce it in code.
+Who is asking comes from the signed token in "Authorization: Bearer ..." (auth.py; threat model T-01, T-03), never from
+the question. It is passed to ask() as the caller, and the tools enforce it in code.
 """
 import json
 import logging
+import math
 import os
+import threading
 import time
+from collections import defaultdict, deque
 from pathlib import Path
 
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+import auth
 import claims_agent
+from claimstream_facts import MEMBERS
 
 MAX_BODY = 8_000            # bytes: refuse giant prompts (OWASP LLM10 unbounded consumption)
 MAX_QUESTION_CHARS = 1_000
+CHATS_PER_MINUTE = int(os.getenv("CHATS_PER_MINUTE", "30"))  # per member: caps the LLM bill (threat model T-11)
 HERE = Path(__file__).parent
 FEEDBACK_FILE = Path(os.getenv("FEEDBACK_FILE", HERE / "data" / "feedback.jsonl"))
 
 if not os.getenv("LANGFUSE_PUBLIC_KEY"):
     logging.getLogger("langfuse").setLevel(logging.CRITICAL)  # no Langfuse server configured: keep logs clean
 
+auth.secret()  # no signing key, no service: fail now, not on the first request
+
 app = FastAPI(title="ClaimStream Claims Copilot", version=claims_agent.APP_VERSION)
 
 
 def live() -> bool:
     return os.getenv("COPILOT_MODE", "fake").lower() == "live"
+
+
+class RateLimiter:
+    """At most `limit` calls per member in any `window_s` seconds. Counts live in this process, so N copies of the
+    service allow N times the limit; move the counts to Redis before running more than one."""
+
+    def __init__(self, limit, window_s, clock=time.monotonic):
+        self.limit, self.window_s, self.clock = limit, window_s, clock
+        self.calls = defaultdict(deque)
+        self.lock = threading.Lock()  # FastAPI runs these handlers on a thread pool
+
+    def wait_s(self, key):
+        """0 if the call may go ahead (and is counted), else the seconds to wait."""
+        with self.lock:
+            now, calls = self.clock(), self.calls[key]
+            while calls and now - calls[0] >= self.window_s:
+                calls.popleft()
+            if len(calls) >= self.limit:
+                return self.window_s - (now - calls[0])
+            calls.append(now)
+            return 0
+
+
+LIMITER = RateLimiter(CHATS_PER_MINUTE, 60)
+
+
+def signed_in_member(authorization: str | None = Header(default=None)) -> str:
+    """The member id from the login token. Anything less than a valid member token is a 401."""
+    scheme, _, token = (authorization or "").partition(" ")
+    try:
+        claims = auth.verify(token) if scheme.lower() == "bearer" else {}
+    except auth.NotSignedIn:
+        claims = {}
+    if claims.get("role") != "member" or not claims.get("member_id"):
+        raise HTTPException(status_code=401, detail="sign in first", headers={"WWW-Authenticate": "Bearer"})
+    return claims["member_id"]
+
+
+class LoginIn(BaseModel):
+    member_id: str = Field(max_length=20)
 
 
 class ChatIn(BaseModel):
@@ -68,18 +117,27 @@ def chat_page():
     return FileResponse(HERE / "static" / "index.html")
 
 
+@app.post("/demo-login")
+def demo_login(body: LoginIn):
+    """Signs anyone in as a sample member, no password: for the local demo page only, off unless DEMO_LOGIN=1."""
+    if os.getenv("DEMO_LOGIN") != "1" or body.member_id not in MEMBERS:
+        raise HTTPException(status_code=404)
+    return {"token": auth.issue("member", member_id=body.member_id)}
+
+
 @app.post("/chat")
-def chat(body: ChatIn, x_member_id: str | None = Header(default=None)):
-    if not x_member_id:
-        raise HTTPException(status_code=401, detail="missing X-Member-Id")  # members must be identified
+def chat(body: ChatIn, member_id: str = Depends(signed_in_member)):
+    if wait := LIMITER.wait_s(member_id):
+        raise HTTPException(status_code=429, detail="too many questions, please wait a moment",
+                            headers={"Retry-After": str(math.ceil(wait))})
     started = time.perf_counter()
-    out = claims_agent.ask(body.question, member_id=x_member_id, channel="member-portal", fake=not live())
+    out = claims_agent.ask(body.question, member_id=member_id, channel="member-portal", fake=not live())
     return {"answer": out["answer"], "tools": out["tools"], "trace_id": out.get("trace_id"),
             "latency_ms": round((time.perf_counter() - started) * 1000, 1)}
 
 
-@app.post("/feedback")
-def feedback(body: FeedbackIn, x_member_id: str | None = Header(default=None)):
+@app.post("/feedback", dependencies=[Depends(signed_in_member)])
+def feedback(body: FeedbackIn):
     """Thumbs up/down. Stored without the member id (PHI); the trace id links it to the masked Langfuse trace."""
     FEEDBACK_FILE.parent.mkdir(parents=True, exist_ok=True)
     row = {"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "app_version": claims_agent.APP_VERSION,

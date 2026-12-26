@@ -75,9 +75,11 @@ class FiftyThreadsTest extends PostgresAndRedis {
         assertThat(later.getBody().claimId()).isEqualTo("CLM-5002");
     }
 
+    /** Signed in as Dr. Patel, the provider in {@code claimJson}. */
     static HttpEntity<String> request(String key, String body) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setBearerAuth(ClaimSecurityTest.provider("1234567890"));
         if (key != null) {
             headers.set(ClaimController.IDEMPOTENCY_KEY, key);
         }

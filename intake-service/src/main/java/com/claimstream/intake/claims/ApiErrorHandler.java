@@ -17,6 +17,11 @@ public class ApiErrorHandler {
         return problem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", e.getMessage());
     }
 
+    @ExceptionHandler(NotYourNpiException.class)
+    ProblemDetail notYourNpi(NotYourNpiException e) {
+        return problem(HttpStatus.FORBIDDEN, "NOT_YOUR_NPI", e.getMessage());
+    }
+
     @ExceptionHandler(RequestInProgressException.class)
     ProblemDetail inProgress(RequestInProgressException e) {
         return problem(HttpStatus.CONFLICT, "REQUEST_IN_PROGRESS", e.getMessage());

@@ -67,6 +67,7 @@ def test_masked_client_is_registered_when_the_agent_is_imported():
              "from tracing import mask_phi\n"
              "assert LangfuseResourceManager._instances['pk-lf-order'].mask is mask_phi")
     env = {**os.environ, "LANGFUSE_PUBLIC_KEY": "pk-lf-order", "LANGFUSE_SECRET_KEY": "sk-lf-order",
+           "USER_ID_SALT": "test-salt",
            "LANGFUSE_BASE_URL": "http://127.0.0.1:9", "LANGFUSE_TRACING_ENABLED": "false"}
     subprocess.run([sys.executable, "-c", check], env=env, cwd=os.path.dirname(__file__), check=True)
 

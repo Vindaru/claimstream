@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 
 /** Every answer the intake API can give, over real HTTP, Postgres and Redis. */
@@ -68,10 +70,15 @@ class ClaimApiTest extends PostgresAndRedis {
     void aStoredClaimCanBeReadBack() {
         post("key-4007", claimJson("CLM-4007", "150.00"), ClaimResponse.class);
 
-        assertThat(http.getForEntity("/api/v1/claims/CLM-4007", ClaimResponse.class).getBody().status())
+        assertThat(get("CLM-4007", ClaimResponse.class).getBody().status())
                 .isEqualTo("RECEIVED");
-        assertThat(http.getForEntity("/api/v1/claims/CLM-9999", String.class).getStatusCode().value())
+        assertThat(get("CLM-9999", String.class).getStatusCode().value())
                 .isEqualTo(404);
+    }
+
+    private <T> ResponseEntity<T> get(String claimId, Class<T> type) {
+        var me = new HttpEntity<>(ClaimSecurityTest.bearer(ClaimSecurityTest.member("M-1001")));
+        return http.exchange("/api/v1/claims/" + claimId, HttpMethod.GET, me, type);
     }
 
     private <T> ResponseEntity<T> post(String key, String body, Class<T> type) {

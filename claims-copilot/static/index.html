@@ -44,8 +44,21 @@
     log.appendChild(div);
     return div;
   }
-  async function sendFeedback(rating, data, question, box) {
-    await fetch('/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+  // Demo sign-in: trades the chosen sample member for a login token. A real portal would send the user to its
+  // identity provider instead; /demo-login only exists when the server runs with DEMO_LOGIN=1.
+  const tokens = {};
+  async function authHeaders() {
+    const member = document.getElementById('member').value;
+    if (!tokens[member]) {
+      const res = await fetch('/demo-login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ member_id: member }) });
+      if (!res.ok) return null;
+      tokens[member] = (await res.json()).token;
+    }
+    return { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tokens[member] };
+  }
+  async function sendFeedback(rating, data, question, box, headers) {
+    await fetch('/feedback', { method: 'POST', headers,
       body: JSON.stringify({ trace_id: data.trace_id, question, answer: data.answer, rating }) });
     box.textContent = 'Thanks for the feedback.';
   }
@@ -57,9 +70,12 @@
     add('you', 'You: ' + question);
     q.value = '';
     try {
-      const res = await fetch('/chat', { method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Member-Id': document.getElementById('member').value },
+      const headers = await authHeaders();
+      if (!headers) { add('error', 'Sign-in is not available on this server.'); return; }
+      const res = await fetch('/chat', { method: 'POST', headers,
         body: JSON.stringify({ question }) });
+      if (res.status === 401) tokens[document.getElementById('member').value] = null;  // expired: sign in again next time
+      if (res.status === 429) { add('error', 'Too many questions. Please wait a minute and try again.'); return; }
       if (!res.ok) { add('error', 'Sorry, something went wrong (' + res.status + '). Please try again.'); return; }
       const data = await res.json();
       add('bot', data.answer);
@@ -68,7 +84,7 @@
       for (const [label, rating] of [['Helpful', 'up'], ['Not helpful', 'down']]) {
         const b = document.createElement('button');
         b.type = 'button'; b.textContent = label;
-        b.addEventListener('click', () => sendFeedback(rating, data, question, fb));
+        b.addEventListener('click', () => sendFeedback(rating, data, question, fb, headers));
         fb.appendChild(b);
       }
       log.appendChild(fb);

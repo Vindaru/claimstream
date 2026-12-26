@@ -8,17 +8,21 @@ const ask = async (page, question: string) => {
   await page.getByRole('button', { name: 'Send' }).click();
 };
 
-test('shows the answer from /chat and sends the signed-in member id', async ({ page }) => {
-  let memberHeader: string | null = null;
+// The member id inside the login token the page sent.
+const memberIn = (authorization?: string) =>
+  JSON.parse(Buffer.from((authorization ?? '').split('.')[1], 'base64url').toString()).member_id;
+
+test('shows the answer from /chat and sends the signed-in member token', async ({ page }) => {
+  let member = '';
   await page.route('**/chat', async (route) => {
-    memberHeader = route.request().headers()['x-member-id'];
+    member = memberIn(route.request().headers()['authorization']);
     await route.fulfill({ json: { answer: 'CLM-5002 is DENIED (DUPLICATE_CLAIM).', tools: ['get_claim'], trace_id: 't-1' } });
   });
   await page.goto('/');
   await ask(page, 'Why was CLM-5002 denied?');
   await expect(page.getByText('You: Why was CLM-5002 denied?')).toBeVisible();
   await expect(page.getByText('CLM-5002 is DENIED (DUPLICATE_CLAIM).')).toBeVisible();
-  expect(memberHeader).toBe('M-1001');
+  expect(member).toBe('M-1001');
 });
 
 test('model output is shown as text, never run as HTML (XSS, threat T-13)', async ({ page }) => {
@@ -53,14 +57,28 @@ test('thumbs down sends feedback with the trace id', async ({ page }) => {
 });
 
 test('switching member changes the identity sent', async ({ page }) => {
-  let memberHeader = '';
+  let member = '';
   await page.route('**/chat', async (route) => {
-    memberHeader = route.request().headers()['x-member-id'];
+    member = memberIn(route.request().headers()['authorization']);
     await route.fulfill({ json: { answer: 'ok', tools: [], trace_id: 't' } });
   });
   await page.goto('/');
   await page.getByRole('combobox', { name: 'Member' }).selectOption('M-2002');
   await ask(page, 'Why was CLM-5003 denied?');
   await expect(page.getByText('ok', { exact: true })).toBeVisible();
-  expect(memberHeader).toBe('M-2002');
+  expect(member).toBe('M-2002');
+});
+
+test('says so when the server has no demo sign-in', async ({ page }) => {
+  await page.route('**/demo-login', (route) => route.fulfill({ status: 404, json: { detail: 'Not Found' } }));
+  await page.goto('/');
+  await ask(page, 'Status of CLM-5001?');
+  await expect(page.getByText('Sign-in is not available on this server.')).toBeVisible();
+});
+
+test('rate limited: asks the member to wait', async ({ page }) => {
+  await page.route('**/chat', (route) => route.fulfill({ status: 429, json: { detail: 'slow down' } }));
+  await page.goto('/');
+  await ask(page, 'Status of CLM-5001?');
+  await expect(page.getByText('Too many questions')).toBeVisible();
 });

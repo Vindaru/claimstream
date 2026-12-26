@@ -7,6 +7,8 @@ import os
 for _var in ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"):
     os.environ.pop(_var, None)
 
+os.environ.setdefault("CLAIMSTREAM_JWT_SECRET", "test-only-secret-at-least-32-bytes-long")
+
 import pytest  # noqa: E402
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter  # noqa: E402
 

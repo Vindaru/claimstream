@@ -21,7 +21,10 @@ export default defineConfig({
     command: `${python} -m uvicorn api:app --host 127.0.0.1 --port ${PORT}`,
     cwd: '..',
     url: `http://127.0.0.1:${PORT}/health`,
-    env: { COPILOT_MODE: 'fake', FEEDBACK_FILE: 'data/feedback-e2e.jsonl' },
+    env: {
+      COPILOT_MODE: 'fake', FEEDBACK_FILE: 'data/feedback-e2e.jsonl', DEMO_LOGIN: '1',
+      CLAIMSTREAM_JWT_SECRET: 'e2e-only-secret-at-least-32-bytes-long',
+    },
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },

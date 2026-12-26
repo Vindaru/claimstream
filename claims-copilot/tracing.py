@@ -11,6 +11,7 @@ import hashlib
 import hmac
 import os
 import re
+import secrets
 
 from langfuse import Langfuse
 
@@ -55,8 +56,12 @@ def mask_phi(*, data, **kwargs):
     return mask_phi(data=str(data))
 
 
-# Salt for user aliases. Keep the real one in .env (USER_ID_SALT); this default is for local learning only.
-_USER_ID_SALT = os.getenv("USER_ID_SALT", "local-dev-salt-not-secret").encode()
+# Secret salt for user aliases (USER_ID_SALT in .env). There are only about a million member ids, so with a known salt
+# anyone could hash them all and reverse the aliases. If traces really leave this process (a Langfuse key is set) the
+# salt is required; offline, a random one per run is enough.
+if os.getenv("LANGFUSE_PUBLIC_KEY") and not os.getenv("USER_ID_SALT"):
+    raise RuntimeError("USER_ID_SALT must be set to a long random string before traces are sent to Langfuse")
+_USER_ID_SALT = (os.getenv("USER_ID_SALT") or secrets.token_hex(32)).encode()
 
 
 def pseudonymous_user_id(member_id):
