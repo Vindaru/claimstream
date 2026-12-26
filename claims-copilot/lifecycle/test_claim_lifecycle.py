@@ -8,6 +8,7 @@ random date, so reruns on the same stack don't collide), waits for the engine's 
 copilot explains exactly what the engine decided, and refuses what the caller may not see.
 
 Needs the stack (docker compose up -d postgres redis kafka intake-service adjudication-service) and:
+  set -a; source ../.env; set +a      # the stack's CLAIMSTREAM_JWT_SECRET, so our tokens are accepted
   CLAIMSTREAM_STACK=1 python -m pytest -q lifecycle/
 Uses the free fake model: the point is the data path, not the wording.
 
@@ -24,6 +25,7 @@ import uuid
 import httpx
 import pytest
 
+import auth
 import claims_agent
 import claims_source
 from claimstream_facts import CLAIMS as ANSWER_KEY  # the fixed facts the golden set is built from
@@ -65,13 +67,17 @@ def new_id(run):
     return f"CLM-{run['base']}{run['n']:03d}"
 
 
+def signed_in(role, **who):
+    return {"Authorization": f"Bearer {auth.issue(role, **who)}"}
+
+
 def submit(run, scenario, member_id, npi=DR_PATEL):
     claim_id = new_id(run)
     body = {"claimId": claim_id, "memberId": member_id, "providerNpi": npi,
             "dateOfService": run[scenario].isoformat(),
             "lines": [{"lineNumber": 1, "cptCode": "99213", "billed": 150.00}]}
-    response = httpx.post(f"{INTAKE}/api/v1/claims", json=body, headers={"Idempotency-Key": str(uuid.uuid4())},
-                          timeout=10)
+    response = httpx.post(f"{INTAKE}/api/v1/claims", json=body, timeout=10,
+                          headers={"Idempotency-Key": str(uuid.uuid4())} | signed_in("provider", npi=npi))
     assert response.status_code == 201, response.text
     return claim_id
 
@@ -79,7 +85,7 @@ def submit(run, scenario, member_id, npi=DR_PATEL):
 def decision(claim_id):
     deadline = time.monotonic() + WAIT_S
     while time.monotonic() < deadline:
-        response = httpx.get(f"{ADJUDICATION}/api/v1/decisions/{claim_id}", timeout=5)
+        response = httpx.get(f"{ADJUDICATION}/api/v1/decisions/{claim_id}", timeout=5, headers=signed_in("service"))
         if response.status_code == 200:
             return response.json()
         time.sleep(0.5)
@@ -150,6 +156,18 @@ def test_claim_not_yet_decided_or_unknown_is_not_found_for_everyone(run):
 
 
 def test_benefits_come_from_the_live_member_record():
-    live = httpx.get(f"{ADJUDICATION}/api/v1/members/M-1001/benefits", timeout=5).json()
+    live = httpx.get(f"{ADJUDICATION}/api/v1/members/M-1001/benefits", timeout=5, headers=signed_in("service")).json()
     out = ask("I'm M-1001. How much of my deductible is left?", "M-1001")
     assert f"${live['deductibleRemaining']:.0f}" in out["answer"]
+
+
+def test_the_apis_refuse_callers_who_should_not_see_a_claim(run):
+    claim_id = submit(run, "lapsed", "M-2002")  # James's
+    decision(claim_id)
+    intake, decisions = f"{INTAKE}/api/v1/claims/{claim_id}", f"{ADJUDICATION}/api/v1/decisions/{claim_id}"
+
+    def status(url, headers=None):
+        return httpx.get(url, headers=headers, timeout=5).status_code
+    maria, james = signed_in("member", member_id="M-1001"), signed_in("member", member_id="M-2002")
+    assert (status(intake), status(intake, maria), status(intake, james)) == (401, 404, 200)
+    assert (status(decisions), status(decisions, james)) == (401, 403)

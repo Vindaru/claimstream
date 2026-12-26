@@ -67,7 +67,7 @@ def passed(scores, judge_pass):
     return ok and ("llm_judge" not in scores or scores["llm_judge"]["value"] >= judge_pass)
 
 
-def run_case(case, repeats, live, use_judge, judge_pass, model=None, prompt_version="v1", pause=0.0):
+def run_case(case, repeats, live, use_judge, judge_pass, model=None, prompt_version=None, pause=0.0):
     """model: a LangChain chat model to use instead of the default (ab_compare.py passes each variant's model).
     pause: seconds to wait before each live attempt, to stay under a low Bedrock request quota."""
     import claims_agent
@@ -186,7 +186,7 @@ def main(argv=None):
     run = {"run_id": started.strftime("%Y%m%dT%H%M%SZ") + ("-live" if opts.live else "-fake"),
            "started": started.isoformat(timespec="seconds"), "git_sha": git_sha(), "set": opts.set,
            "model": claims_agent.AGENT_MODEL if opts.live else "fake-claims-llm", "app_version": claims_agent.APP_VERSION,
-           "repeats": opts.repeats, "judge": use_judge, "judge_pass": opts.judge_pass,
+           "prompt": claims_agent.PROMPT_VERSION, "repeats": opts.repeats, "judge": use_judge, "judge_pass": opts.judge_pass,
            "summary": summarize(results), "results": results}
 
     RUNS.mkdir(exist_ok=True)

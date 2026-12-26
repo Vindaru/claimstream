@@ -1,0 +1,128 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  ClaimStream pilot: one server for the whole Docker Compose stack, a fixed address, a role that may only call Claude
+  on Bedrock, and a monthly budget alarm. Synthetic data only. Delete the stack to stop all charges.
+
+Parameters:
+  AlertEmail:
+    Type: String
+    Description: Where AWS sends budget warnings
+    AllowedPattern: "[^@ ]+@[^@ ]+\\.[^@ ]+"
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 60
+    MinValue: 1
+    Description: Warns by email at 50%, 80% and 100% of this. It does not stop the server.
+  InstanceType:
+    Type: String
+    Default: t3.medium
+    AllowedValues: [t3.medium, t3.large]
+    Description: 4 GB (t3.medium) is enough for a pilot
+  GitRef:
+    Type: String
+    Default: main
+    AllowedPattern: "[A-Za-z0-9._/-]+"
+    Description: Branch or tag to run
+  UbuntuImage:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
+    Description: Leave as is
+
+Resources:
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ec2.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        # Lets you open a shell from the console (Session Manager), so no SSH port or key is needed.
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - PolicyName: CallClaudeOnly
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+                Resource:
+                  - !Sub arn:${AWS::Partition}:bedrock:*::foundation-model/anthropic.*
+                  - !Sub arn:${AWS::Partition}:bedrock:*:${AWS::AccountId}:inference-profile/us.anthropic.*
+              - Effect: Allow
+                Action: bedrock:ApplyGuardrail
+                Resource: !Sub arn:${AWS::Partition}:bedrock:*:${AWS::AccountId}:guardrail/*
+
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref Role]
+
+  WebOnly:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: ClaimStream pilot - web traffic only, no SSH
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: redirect to HTTPS}
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: HTTPS}
+
+  Server:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref UbuntuImage
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref InstanceProfile
+      SecurityGroupIds: [!GetAtt WebOnly.GroupId]
+      CreditSpecification: {CPUCredits: standard}  # slows down when busy for long, instead of charging extra
+      MetadataOptions:
+        HttpTokens: required
+        HttpPutResponseHopLimit: 2  # the copilot container is one network hop away from the role's credentials
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs: {VolumeSize: 30, VolumeType: gp3, Encrypted: true}
+      Tags:
+        - {Key: Name, Value: claimstream-pilot}
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euxo pipefail
+          # 2 GB of swap, so building the Java images can't run the machine out of memory
+          fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+          echo '/swapfile none swap sw 0 0' >> /etc/fstab
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y docker.io docker-buildx docker-compose-v2 git
+          git clone --depth 1 --branch '${GitRef}' https://github.com/Vindaru/claimstream.git /opt/claimstream
+          touch /opt/claimstream-ready
+
+  Address:
+    Type: AWS::EC2::EIP
+    Properties:
+      InstanceId: !Ref Server
+      Tags:
+        - {Key: Name, Value: claimstream-pilot}
+
+  Budget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: {Amount: !Ref MonthlyBudgetUsd, Unit: USD}
+      NotificationsWithSubscribers:
+        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 50}
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
+        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80}
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
+        - Notification: {NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100}
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
+
+Outputs:
+  PublicIp:
+    Value: !Ref Address
+    Description: Point your domain's A record here, if you use one
+  OpenShell:
+    Value: !Sub https://${AWS::Region}.console.aws.amazon.com/systems-manager/session-manager/${Server}?region=${AWS::Region}
+    Description: Opens a shell on the server in your browser

@@ -1,6 +1,9 @@
 package com.claimstream.intake.claims;
 
+import com.claimstream.intake.security.Caller;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -31,7 +34,12 @@ public class ClaimController {
 
     @PostMapping
     public ResponseEntity<ClaimResponse> submit(@RequestHeader(IDEMPOTENCY_KEY) String key,
-                                                @RequestBody ClaimRequest request) {
+                                                @RequestBody ClaimRequest request,
+                                                @AuthenticationPrincipal Jwt token) {
+        String npi = request.toClaim().providerNpi().value(); // a malformed claim is a 400 before anything else
+        if (!Caller.of(token).maySubmitFor(npi)) {
+            throw new NotYourNpiException();
+        }
         if (key.isBlank() || key.length() > 128) {
             throw new InvalidClaimException("Idempotency-Key must be 1 to 128 characters");
         }
@@ -41,8 +49,11 @@ public class ClaimController {
                 .body(result.response().body());
     }
 
+    /** 404 both for a missing claim and for someone else's, so a caller can't learn which claim ids are real. */
     @GetMapping("/{claimId}")
-    public ResponseEntity<ClaimResponse> find(@PathVariable String claimId) {
-        return ResponseEntity.of(store.findClaim(claimId));
+    public ResponseEntity<ClaimResponse> find(@PathVariable String claimId, @AuthenticationPrincipal Jwt token) {
+        Caller caller = Caller.of(token);
+        return ResponseEntity.of(store.findClaim(claimId)
+                .filter(claim -> caller.maySee(claim.memberId(), claim.providerNpi())));
     }
 }

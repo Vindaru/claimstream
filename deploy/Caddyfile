@@ -1,0 +1,22 @@
+# HTTPS front door. Caddy gets and renews the certificate for SITE_HOST by itself.
+{$SITE_HOST} {
+	# Larger bodies are refused here, including ones that don't declare their size (threat model T-11).
+	request_body {
+		max_size 8KB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		-Server
+	}
+	# Only what the chat page needs. /demo-login, /docs and everything else are not on the internet.
+	@public path / /chat /feedback /invite-login /health
+	handle @public {
+		reverse_proxy copilot-api:8765
+	}
+	handle {
+		respond 404
+	}
+}

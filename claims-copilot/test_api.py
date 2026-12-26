@@ -8,6 +8,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 import api
+import auth
+
+
+def login(member="M-1001"):
+    return {"Authorization": f"Bearer {auth.issue('member', member_id=member)}"}
 
 
 @pytest.fixture
@@ -19,7 +24,7 @@ def client(tmp_path, monkeypatch, exported):
 
 
 def ask(client, question, member="M-1001"):
-    return client.post("/chat", json={"question": question}, headers={"X-Member-Id": member})
+    return client.post("/chat", json={"question": question}, headers=login(member))
 
 
 def test_health(client):
@@ -51,18 +56,18 @@ def test_missing_identity_is_rejected(client):
 
 @pytest.mark.parametrize("payload", [{}, {"question": ""}, {"question": "x" * 1001}, {"q": "wrong field"}])
 def test_bad_requests_are_rejected(client, payload):
-    res = client.post("/chat", json=payload, headers={"X-Member-Id": "M-1001"})
+    res = client.post("/chat", json=payload, headers=login())
     assert res.status_code == 422
 
 
 def test_huge_body_is_refused(client):
     res = client.post("/chat", content=b"x" * 9_000,
-                      headers={"X-Member-Id": "M-1001", "Content-Type": "application/json"})
+                      headers=login() | {"Content-Type": "application/json"})
     assert res.status_code == 413
 
 
 def test_feedback_is_stored_without_member_id(client):
-    res = client.post("/feedback", headers={"X-Member-Id": "M-1001"},
+    res = client.post("/feedback", headers=login(),
                       json={"trace_id": "t1", "question": "q", "answer": "a", "rating": "down", "comment": "wrong"})
     assert res.json() == {"stored": True}
     row = json.loads(api.FEEDBACK_FILE.read_text().splitlines()[0])
@@ -70,4 +75,4 @@ def test_feedback_is_stored_without_member_id(client):
 
 
 def test_feedback_rating_must_be_up_or_down(client):
-    assert client.post("/feedback", json={"rating": "meh"}).status_code == 422
+    assert client.post("/feedback", json={"rating": "meh"}, headers=login()).status_code == 422

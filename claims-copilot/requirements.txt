@@ -8,3 +8,4 @@ pytest==9.2.0
 fastapi==0.168.2           # copilot-api: the web service and chat page
 uvicorn==0.58.0            # runs copilot-api
 httpx==0.29.0              # FastAPI TestClient (API tests)
+pyjwt==2.15.1              # login tokens (auth.py)

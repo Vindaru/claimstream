@@ -2,3 +2,6 @@ target/
 .idea/
 *.iml
 .DS_Store
+
+# Local secrets (scripts/make-env.sh)
+/.env

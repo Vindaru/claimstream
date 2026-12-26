@@ -2,12 +2,16 @@ package com.claimstream.intake;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.claimstream.intake.security.TestTokens;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.testcontainers.containers.GenericContainer;
@@ -44,7 +48,10 @@ class StackWiringTest {
     @Test
     @SuppressWarnings("unchecked")
     void healthIsUpWithDatabaseAndRedis() {
-        ResponseEntity<Map> response = http.getForEntity("/actuator/health", Map.class);
+        HttpHeaders service = new HttpHeaders();
+        service.setBearerAuth(TestTokens.of("service", Map.of()));
+        ResponseEntity<Map> response =
+                http.exchange("/actuator/health", HttpMethod.GET, new HttpEntity<>(service), Map.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).containsEntry("status", "UP");
@@ -52,6 +59,19 @@ class StackWiringTest {
                 (Map<String, Map<String, Object>>) response.getBody().get("components");
         assertThat(components.get("db")).containsEntry("status", "UP");
         assertThat(components.get("redis")).containsEntry("status", "UP");
+    }
+
+    @Test
+    void healthHidesItsDetailsFromStrangersAndMembers() {
+        HttpHeaders member = new HttpHeaders();
+        member.setBearerAuth(TestTokens.of("member", Map.of("member_id", "M-1001")));
+
+        for (HttpHeaders caller : new HttpHeaders[] {new HttpHeaders(), member}) {
+            ResponseEntity<String> response =
+                    http.exchange("/actuator/health", HttpMethod.GET, new HttpEntity<>(caller), String.class);
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK); // Docker and load balancers need this
+            assertThat(response.getBody()).contains("UP").doesNotContain("components");
+        }
     }
 
     @Test

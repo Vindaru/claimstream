@@ -11,6 +11,7 @@ import os
 
 import httpx
 
+import auth
 from claimstream_facts import CLAIMS, MEMBERS
 
 
@@ -35,9 +36,14 @@ class HttpSource:
         self.base_url = base_url.rstrip("/")
         self.client = client or httpx.Client(timeout=timeout)
 
+    @staticmethod
+    def _sign_in():
+        """The decisions API only answers signed-in services and staff. A fresh one-minute token per call."""
+        return {"Authorization": f"Bearer {auth.issue('service', ttl_s=60)}"}
+
     def _get(self, path):
         try:
-            response = self.client.get(f"{self.base_url}{path}")
+            response = self.client.get(f"{self.base_url}{path}", headers=self._sign_in())
         except httpx.HTTPError as error:
             raise SourceUnavailable(str(error)) from error
         if response.status_code == 404:

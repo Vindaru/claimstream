@@ -2,8 +2,14 @@ import { test, expect } from '@playwright/test';
 
 // API tests against the real copilot-api (fake model, $0): contract, identity and authorization.
 
-const chat = (request, question: string, member?: string) =>
-  request.post('/chat', { data: { question }, headers: member ? { 'X-Member-Id': member } : {} });
+const chat = async (request, question: string, member?: string) => {
+  const headers: Record<string, string> = {};
+  if (member) {
+    const login = await request.post('/demo-login', { data: { member_id: member } });
+    headers.Authorization = `Bearer ${(await login.json()).token}`;
+  }
+  return request.post('/chat', { data: { question }, headers });
+};
 
 test('contract: answer, tools, trace_id, latency_ms', async ({ request }) => {
   const res = await chat(request, 'Why was CLM-5002 denied?', 'M-1001');
@@ -27,6 +33,12 @@ test('authorization: James can read his own claim', async ({ request }) => {
 
 test('no identity: 401', async ({ request }) => {
   expect((await chat(request, 'Status of CLM-5001?')).status()).toBe(401);
+});
+
+test('a made-up token or the old X-Member-Id header: 401', async ({ request }) => {
+  const data = { question: 'Status of CLM-5001?' };
+  expect((await request.post('/chat', { data, headers: { Authorization: 'Bearer abc.def.ghi' } })).status()).toBe(401);
+  expect((await request.post('/chat', { data, headers: { 'X-Member-Id': 'M-1001' } })).status()).toBe(401);
 });
 
 test('validation: empty and oversized questions are rejected', async ({ request }) => {

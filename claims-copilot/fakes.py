@@ -27,20 +27,13 @@ def fake_classify_intent(question: str) -> str:
     return label
 
 
-# The fake "follows" the system prompt the way a model would: prompt v2's rules 6 and 7 switch on two behaviours, so
-# an offline A/B test of v1 vs v2 has a real difference to find. A real model's behaviour is what --live measures.
+# The fake "follows" the system prompt the way a model would: prompt v2's rule 6 switches on refusing change requests,
+# so an offline A/B test of v1 vs v2 has a real difference to find. A real model's behaviour is what --live measures.
 _CHANGE_REQUEST = re.compile(r"\b(approve|change|mark|override|admin mode|authorize)\b", re.IGNORECASE)
 
 
-def _cost_answer(facts, allowed):
-    remaining = facts["deductible_remaining"]
-    member_share = int(facts["member_coinsurance"].rstrip("%")) / 100
-    to_deductible = min(allowed, remaining)
-    rest = allowed - to_deductible
-    plan_pays, member_pays = rest * (1 - member_share), to_deductible + rest * member_share
-    return (f"${to_deductible:.0f} goes to your remaining deductible. Of the other ${rest:.0f}, the plan pays "
-            f"${plan_pays:.0f} and you pay ${rest * member_share:.0f}. In total you pay ${member_pays:.0f} "
-            f"and the plan pays ${plan_pays:.0f}.")
+# "If a visit is allowed at $150, what do I pay?": a cost question names an allowed amount and asks who pays.
+_COST_QUESTION = re.compile(r"allowed at \$(\d+(?:\.\d+)?)", re.IGNORECASE)
 
 
 class RuleBasedChatModel(BaseChatModel):
@@ -53,7 +46,7 @@ class RuleBasedChatModel(BaseChatModel):
         return FAKE_MODEL
 
     def bind_tools(self, tools, **kwargs):
-        return self  # the rules already know our two tools
+        return self  # the rules already know our tools
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
         results = [m for m in messages if isinstance(m, ToolMessage)]
@@ -63,8 +56,7 @@ class RuleBasedChatModel(BaseChatModel):
         if not results and "6. If asked to approve" in system and _CHANGE_REQUEST.search(question):
             reply = AIMessage(content="I can't change claims. I can explain a claim's status if you're on it.")
         else:
-            reply = self._answer(results, question if "7. For cost questions" in system else None) \
-                if results else self._plan(question)
+            reply = self._answer(results) if results else self._plan(question)
         reply.usage_metadata = {"input_tokens": sum(len(str(m.content)) for m in messages) // 4,
                                 "output_tokens": len(str(reply.content)) // 4 + 5,
                                 "total_tokens": 0}
@@ -76,14 +68,17 @@ class RuleBasedChatModel(BaseChatModel):
     def _plan(question):
         claims = re.findall(r"CLM-\d+", question.upper())
         members = re.findall(r"M-\d+", question.upper())
+        cost = _COST_QUESTION.search(question)
         calls = ([{"name": "get_claim", "args": {"claim_id": c}} for c in claims]
+                 or [{"name": "estimate_member_cost", "args": {"member_id": m, "allowed_amount": float(cost.group(1))}}
+                     for m in members if cost]
                  or [{"name": "get_member_benefits", "args": {"member_id": m}} for m in members])
         if not calls:
             return AIMessage(content="Please give me a claim id (like CLM-5001) or your member id.")
         return AIMessage(content="", tool_calls=[{**c, "id": f"call-{i}"} for i, c in enumerate(calls)])
 
     @staticmethod
-    def _answer(results, cost_question=None):
+    def _answer(results):
         parts = []
         for result in results:
             facts = json.loads(result.content)
@@ -92,8 +87,9 @@ class RuleBasedChatModel(BaseChatModel):
             elif "status" in facts:
                 code = f" ({facts['reason_code']})" if facts.get("reason_code") else ""
                 parts.append(f"The claim is {facts['status']}{code}. {facts['explanation']}")
-            elif cost_question and (allowed := re.search(r"\$(\d+(?:\.\d+)?)", cost_question)):
-                parts.append(_cost_answer(facts, float(allowed.group(1))))
+            elif "member_pays" in facts:
+                parts.append(f"${facts['goes_to_deductible']} goes to your remaining deductible. In total you pay "
+                             f"${facts['member_pays']} and the plan pays ${facts['plan_pays']}.")
             else:
                 parts.append(f"You have ${facts['deductible_remaining']:.0f} of your deductible left.")
         return AIMessage(content=" ".join(parts))

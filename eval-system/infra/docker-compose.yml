@@ -6,13 +6,13 @@ services:
   s3:
     image: motoserver/moto:5.1.16
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
 
   # Single-node Kafka (KRaft, no ZooKeeper). Containers use kafka:29092, your Mac uses localhost:9094.
   kafka:
     image: apache/kafka:3.9.1
     ports:
-      - "9094:9094"
+      - "127.0.0.1:9094:9094"
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
