@@ -23,12 +23,15 @@
 <main>
   <h1>Claims Copilot</h1>
   <p class="note">Ask about your claims. The copilot explains decisions; it cannot approve or change a claim.
-    Demo data only.</p>
+    Demo data only: every member and claim is made up. Please don't enter real personal or health information.</p>
+  <p id="tester" hidden></p>
+  <div id="picker">
   <label for="member">Signed in as member</label>
   <select id="member" aria-label="Member">
     <option value="M-1001">M-1001 (Maria)</option>
     <option value="M-2002">M-2002 (James)</option>
   </select>
+  </div>
   <div id="log" role="log" aria-live="polite"></div>
   <form id="ask">
     <input id="q" type="text" aria-label="Ask a question" placeholder="Why was CLM-5002 denied?" maxlength="1000" required>
@@ -47,7 +50,27 @@
   // Demo sign-in: trades the chosen sample member for a login token. A real portal would send the user to its
   // identity provider instead; /demo-login only exists when the server runs with DEMO_LOGIN=1.
   const tokens = {};
+  // Pilot testers arrive on a link ending in #invite=..., which signs them in as one sample member.
+  const invite = new URLSearchParams(location.hash.slice(1)).get('invite');
+  async function inviteLogin() {
+    const res = await fetch('/invite-login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ invite }) });
+    if (!res.ok) { add('error', 'This invite link has expired or is not valid.'); return; }
+    const login = await res.json();
+    tokens.invite = login.token;
+    const who = document.getElementById('tester');
+    who.textContent = 'Signed in as sample member ' + login.member_id;
+    who.hidden = false;
+  }
+  if (invite) {
+    document.getElementById('picker').hidden = true;
+    inviteLogin().catch(() => add('error', 'The copilot is not reachable right now.'));
+  }
   async function authHeaders() {
+    if (invite) {
+      if (!tokens.invite) await inviteLogin();
+      return tokens.invite && { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tokens.invite };
+    }
     const member = document.getElementById('member').value;
     if (!tokens[member]) {
       const res = await fetch('/demo-login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -71,11 +94,11 @@
     q.value = '';
     try {
       const headers = await authHeaders();
-      if (!headers) { add('error', 'Sign-in is not available on this server.'); return; }
+      if (!headers) { if (!invite) add('error', 'Sign-in is not available on this server.'); return; }
       const res = await fetch('/chat', { method: 'POST', headers,
         body: JSON.stringify({ question }) });
-      if (res.status === 401) tokens[document.getElementById('member').value] = null;  // expired: sign in again next time
-      if (res.status === 429) { add('error', 'Too many questions. Please wait a minute and try again.'); return; }
+      if (res.status === 401) tokens[invite ? 'invite' : document.getElementById('member').value] = null;  // expired: sign in again next time
+      if (res.status === 429) { add('error', (await res.json()).detail); return; }
       if (!res.ok) { add('error', 'Sorry, something went wrong (' + res.status + '). Please try again.'); return; }
       const data = await res.json();
       add('bot', data.answer);

@@ -77,8 +77,32 @@ test('says so when the server has no demo sign-in', async ({ page }) => {
 });
 
 test('rate limited: asks the member to wait', async ({ page }) => {
-  await page.route('**/chat', (route) => route.fulfill({ status: 429, json: { detail: 'slow down' } }));
+  await page.route('**/chat', (route) => route.fulfill({ status: 429, json: { detail: 'Too many questions. Please wait a minute.' } }));
   await page.goto('/');
   await ask(page, 'Status of CLM-5001?');
   await expect(page.getByText('Too many questions')).toBeVisible();
+});
+
+test('an invite link signs the tester in and hides the member picker', async ({ page }) => {
+  let invite = '', auth = '';
+  await page.route('**/invite-login', async (route) => {
+    invite = route.request().postDataJSON().invite;
+    await route.fulfill({ json: { token: 'session-token', member_id: 'M-1001' } });
+  });
+  await page.route('**/chat', async (route) => {
+    auth = route.request().headers()['authorization'];
+    await route.fulfill({ json: { answer: 'Hello tester.', tools: [], trace_id: 't' } });
+  });
+  await page.goto('/#invite=abc.def.ghi');
+  await expect(page.getByText('Signed in as sample member M-1001')).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Member' })).toBeHidden();
+  await ask(page, 'Status of CLM-5001?');
+  await expect(page.getByText('Hello tester.')).toBeVisible();
+  expect([invite, auth]).toEqual(['abc.def.ghi', 'Bearer session-token']);
+});
+
+test('an invite that no longer works says so', async ({ page }) => {
+  await page.route('**/invite-login', (route) => route.fulfill({ status: 401, json: { detail: 'no' } }));
+  await page.goto('/#invite=old');
+  await expect(page.getByText('This invite link has expired or is not valid.')).toBeVisible();
 });

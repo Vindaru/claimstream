@@ -104,3 +104,15 @@ def test_user_alias_is_stable_and_not_reversible_by_eye():
     assert alias == pseudonymous_user_id(" m-1001 ")  # same member, same alias: Langfuse can group their traces
     assert alias != pseudonymous_user_id("M-2002") and "1001" not in alias
     assert pseudonymous_user_id(None) is None
+
+
+def test_blank_langfuse_keys_mean_no_tracing():
+    """docker compose passes unset settings as "". The SDK would take that as a key and send unmasked traces."""
+    env = {**os.environ, "LANGFUSE_PUBLIC_KEY": "", "LANGFUSE_SECRET_KEY": "", "LANGFUSE_BASE_URL": ""}
+    code = ("import os, claims_agent\n"
+            "out = claims_agent.ask('Status of CLM-5001?', member_id='M-1001', fake=True)\n"
+            "print(out['trace_id'], flush=True)\n"
+            "os._exit(0)")  # don't wait for an export
+    done = subprocess.run([sys.executable, "-c", code], env=env, cwd=os.path.dirname(__file__),
+                          capture_output=True, text=True, timeout=60)
+    assert done.stdout.strip() == "None", done.stderr

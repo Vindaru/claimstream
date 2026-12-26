@@ -59,6 +59,12 @@ def mask_phi(*, data, **kwargs):
 # Secret salt for user aliases (USER_ID_SALT in .env). There are only about a million member ids, so with a known salt
 # anyone could hash them all and reverse the aliases. If traces really leave this process (a Langfuse key is set) the
 # salt is required; offline, a random one per run is enough.
+# docker compose passes settings nobody filled in as "". The SDK takes an empty key as a real one: it would switch
+# tracing on, and without our mask. Blank means not set.
+for _name in ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL"):
+    if not os.getenv(_name):
+        os.environ.pop(_name, None)
+
 if os.getenv("LANGFUSE_PUBLIC_KEY") and not os.getenv("USER_ID_SALT"):
     raise RuntimeError("USER_ID_SALT must be set to a long random string before traces are sent to Langfuse")
 _USER_ID_SALT = (os.getenv("USER_ID_SALT") or secrets.token_hex(32)).encode()

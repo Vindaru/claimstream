@@ -173,6 +173,8 @@ Run `python run_evals.py --live` after each change (costs money; most exercises 
 | Accept a reviewed run as the new baseline | `python eval_harness.py --repeats 3 --save-baseline` |
 | Offline A/B: prompt v1 vs v2 on the same 40 cases | `python ab_compare.py --a fake@v1 --b fake@v2 --repeats 3` |
 | Live A/B on Bedrock (costs money; see `docs/aiqa/BEDROCK.md`) | `COPILOT_PROVIDER=bedrock python ab_compare.py --a "bedrock/<id>@v1" --b "bedrock/<id>@v2"` |
+| Choose the prompt that is served and evaluated (default `v1`) | `COPILOT_PROMPT=v2` |
+| Invite link for a pilot tester ([DEPLOY.md](../docs/DEPLOY.md)) | `python auth.py invite --member-id M-1001 --tester t-01 --site https://...` |
 | Container | `../scripts/make-env.sh` once, then `docker compose up copilot-api` |
 | Full claim lifecycle (submit → Kafka → rules engine → copilot answer) | `docker compose up -d --wait postgres redis kafka intake-service adjudication-service` then `set -a; source ../.env; set +a; CLAIMSTREAM_STACK=1 python -m pytest -q lifecycle/` |
 

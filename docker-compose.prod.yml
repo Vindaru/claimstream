@@ -1,0 +1,76 @@
+# The pilot server: docker-compose.yml plus HTTPS, the real model on Bedrock and no open demo login.
+# deploy/setup.sh turns it on by writing COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml to .env, so plain
+# `docker compose ...` commands use both files. Only Caddy is reachable from the internet; every other port stays on
+# 127.0.0.1. Sized for one 4 GB machine.
+x-always-on: &always-on
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: 10m, max-file: "3"}
+
+services:
+
+  caddy:
+    <<: *always-on
+    image: caddy:2-alpine
+    ports:
+      - "80:80"     # redirects to HTTPS and answers the certificate check
+      - "443:443"
+    environment:
+      SITE_HOST: ${SITE_HOST:?run deploy/setup.sh first}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+    depends_on:
+      - copilot-api
+
+  copilot-api:
+    <<: *always-on
+    environment:
+      COPILOT_MODE: ${COPILOT_MODE:-live}
+      COPILOT_PROVIDER: bedrock   # credentials come from the server's IAM role: no AWS keys anywhere
+      AWS_REGION: ${AWS_REGION:?run deploy/setup.sh first}
+      AGENT_MODEL: ${AGENT_MODEL:?run deploy/setup.sh first}
+      COPILOT_PROMPT: ${COPILOT_PROMPT:-v2}   # v2 tells the model to use the cost tool and refuse changes
+      GUARDRAIL_ID: ${GUARDRAIL_ID:-}
+      GUARDRAIL_VERSION: ${GUARDRAIL_VERSION:-DRAFT}
+      DEMO_LOGIN: "0"             # testers sign in with invite links instead
+      REVOKED_INVITES: ${REVOKED_INVITES:-}
+      CHATS_PER_MINUTE: ${CHATS_PER_MINUTE:-10}
+      CHATS_PER_DAY: ${CHATS_PER_DAY:-300}
+      INTAKE_URL: http://intake-service:8080   # for seed_demo.py
+      USER_ID_SALT: ${USER_ID_SALT:?run deploy/setup.sh first}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-}
+    volumes:
+      - copilotdata:/app/data     # testers' feedback survives a redeploy
+
+  intake-service:
+    <<: *always-on
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx384m
+
+  adjudication-service:
+    <<: *always-on
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx384m
+
+  postgres:
+    <<: *always-on
+
+  redis:
+    <<: *always-on
+
+  kafka:
+    <<: *always-on
+    environment:
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafkadata:/var/lib/kafka/data   # claims waiting for adjudication survive a redeploy
+
+volumes:
+  caddydata:
+  copilotdata:
+  kafkadata:

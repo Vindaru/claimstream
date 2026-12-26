@@ -41,6 +41,10 @@ SYSTEM_PROMPT_V2 = SYSTEM_PROMPT + """
    the plan pays, what the member pays. Never calculate an amount yourself."""
 
 PROMPTS = {"v1": SYSTEM_PROMPT, "v2": SYSTEM_PROMPT_V2}
+# The prompt that is served, and that eval_harness.py tests unless told otherwise.
+PROMPT_VERSION = os.getenv("COPILOT_PROMPT") or "v1"
+if PROMPT_VERSION not in PROMPTS:
+    raise ValueError(f"unknown COPILOT_PROMPT {PROMPT_VERSION!r}: use one of {', '.join(PROMPTS)}")
 
 # Where Claude runs: "anthropic" (Anthropic API, ANTHROPIC_API_KEY) or "bedrock" (Amazon Bedrock in your AWS
 # account, standard AWS credentials). On Bedrock, AGENT_MODEL is an inference profile id like us.anthropic.claude-...
@@ -206,7 +210,7 @@ def classify_intent(question: str) -> str:
 
 @observe(name="claims-copilot", capture_input=False)  # the root: one trace per question
 def ask(question: str, session_id=None, member_id=None, channel="member-portal", fake=False,
-        callbacks=None, model=None, langchain_tracing=True, prompt_version="v1") -> dict:
+        callbacks=None, model=None, langchain_tracing=True, prompt_version=None) -> dict:
     """Answer one question. Returns the answer, the tools it called in order, its intent and its trace id.
 
     session_id: groups the questions of one conversation. member_id: who is asking (never sent as-is, see below).
@@ -236,7 +240,7 @@ def ask(question: str, session_id=None, member_id=None, channel="member-portal",
         try:
             with propagate_attributes(tags=[intent]):  # known only now; Langfuse adds it to the trace's tags
                 answer, result = _run_agent(question, model, callbacks, langchain_tracing,
-                                            PROMPTS[prompt_version])
+                                            PROMPTS[prompt_version or PROMPT_VERSION])
         finally:
             _CALLER_MEMBER_ID.reset(token)
 

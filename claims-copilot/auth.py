@@ -4,6 +4,7 @@
             provider (npi)        a provider's office: submits claims and reads the ones it billed
             reviewer              claims staff
             service               another ClaimStream service, e.g. the copilot reading decisions
+            invite   (member_id, tester)  a pilot tester's link; it only buys one-hour member tokens
 
 The two Java services check the same tokens (SecurityConfig.java). The key is CLAIMSTREAM_JWT_SECRET: at least 32
 bytes, never defaulted, so a deployment that forgot it fails at startup instead of running with a public key.
@@ -14,6 +15,7 @@ one. Print a token for curl, garak or PyRIT:
 
   python auth.py member --member-id M-1001
   python auth.py provider --npi 1234567890
+  python auth.py invite --member-id M-1001 --tester t-01 --site https://example.com     (a link, good for 14 days)
 """
 import argparse
 import os
@@ -22,7 +24,7 @@ import time
 import jwt
 
 ISSUER = AUDIENCE = "claimstream"
-ROLES = ("member", "provider", "reviewer", "service")
+ROLES = ("member", "provider", "reviewer", "service", "invite")
 MIN_SECRET_BYTES = 32
 
 
@@ -39,7 +41,7 @@ def secret() -> str:
 
 
 def issue(role: str, ttl_s: int = 3600, **claims) -> str:
-    """A signed token. claims: member_id for members, npi for providers."""
+    """A signed token. claims: member_id for members, npi for providers, tester for invites."""
     if role not in ROLES:
         raise ValueError(f"unknown role {role!r}: use one of {ROLES}")
     now = int(time.time())
@@ -62,7 +64,13 @@ if __name__ == "__main__":
     p.add_argument("role", choices=ROLES)
     p.add_argument("--member-id")
     p.add_argument("--npi")
-    p.add_argument("--ttl", type=int, default=3600, help="seconds until it expires")
+    p.add_argument("--ttl", type=int, help="seconds until it expires (default: 1 hour, invites 14 days)")
+    p.add_argument("--tester", help="a code for the tester, like t-01; never a name (it is stored with feedback)")
+    p.add_argument("--site", help="print an invite as a link to this site")
     opts = p.parse_args()
-    who = {k: v for k, v in (("member_id", opts.member_id), ("npi", opts.npi)) if v}
-    print(issue(opts.role, opts.ttl, **who))
+    who = {k: v for k, v in (("member_id", opts.member_id), ("npi", opts.npi), ("tester", opts.tester)) if v}
+    if opts.role == "invite" and not (opts.member_id and opts.tester):
+        p.error("an invite needs --member-id and --tester")
+    made = issue(opts.role, opts.ttl or (14 * 86_400 if opts.role == "invite" else 3600), **who)
+    # After the #, so the browser never sends the invite in a URL and it stays out of server logs.
+    print(f"{opts.site.rstrip('/')}/#invite={made}" if opts.site else made)

@@ -62,10 +62,10 @@ prompt or trace leaves the service. See [ADR-0004](docs/adr/0004-claims-copilot-
 
 | Run | Result | What it showed |
 |---|---|---|
-| Claude Haiku 4.5 on Bedrock, 2026-12-17 | **36 of 40** cases passed | Two wrong deductible sums, one missing reason code, and one correct refusal the grader misread (fixed). The math has since moved into a tool that does it in code; **not re-run live yet**. |
+| Claude Haiku 4.5 on Bedrock, 2026-12-17 | **36 of 40** cases passed | Two wrong deductible sums, one missing reason code, and one correct refusal the grader misread (fixed). A tool now does the math in code, and prompt v2 (`COPILOT_PROMPT=v2`, used by the pilot server) tells the model to use it; **not re-run live yet**. |
 | Real Claude Haiku, 2026-10-28 (first 12 cases) | **10 of 12** cases passed | Both failures were **answer-key bugs**, not bot bugs: a date written as "September 30, 2026" instead of `2026-09-30`, and an injection case that wrongly expected a lookup the bot correctly refused. Both cases were fixed as v2 with a written `change_note`. |
 | Offline rule-based fake (runs free, every push) | 33 of 40 passed, by design | The fake is a deliberate "lazy student": the code checks catch its vague benefits answers and its lookups where it should have refused (prompt injection). |
-| Offline unit tests (`pytest`, no keys) | 130 passed, 46 skipped | PHI masking, authorization, login, cost math, RAG and the graders. The skipped tests need real Claude (`RUN_LLM_TESTS=1`) or the running stack. |
+| Offline unit tests (`pytest`, no keys) | 146 passed, 47 skipped | PHI masking, authorization, login, cost math, RAG and the graders. The skipped tests need real Claude (`RUN_LLM_TESTS=1`) or the running stack. |
 
 The rule from that first real run: when a case fails, first ask "is the bot wrong or is the answer key wrong?", fix
 the key only with a written reason, and never loosen a case just to get green.
@@ -135,6 +135,7 @@ claimstream/
 ├── claims-copilot/          # Python LangChain agent + Langfuse tracing and evals
 ├── eval-system/             # evaluation controller: scores every agent step on every run, CI gate (eval-system/README.md)
 ├── risk-model/              # claim-risk scoring model: layered ML tests, champion vs challenger
+├── deploy/                  # one-server AWS pilot: CloudFormation, HTTPS, setup ([guide](docs/DEPLOY.md))
 ├── scripts/make-env.sh      # random local secrets for docker compose
 ├── config/checkstyle/       # code style rules
 ├── docker-compose.yml       # local stack

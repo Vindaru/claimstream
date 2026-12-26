@@ -33,6 +33,35 @@ jobs:
       - name: Build the Adjudication Service image
         run: docker build -f adjudication-service/Dockerfile -t claimstream/adjudication-service:ci .
 
+  deploy-files:
+    # The pilot server's files (docs/DEPLOY.md): checked for mistakes here, never deployed from CI.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compose file for the server
+        run: |
+          ./scripts/make-env.sh
+          printf 'SITE_HOST=localhost\nAWS_REGION=us-east-1\nAGENT_MODEL=x\nUSER_ID_SALT=x\n' >> .env
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet
+
+      - name: Only Caddy is open to the internet
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml config --format json | jq -e '
+            [.services | to_entries[] | .key as $name | .value.ports[]? | select(.host_ip != "127.0.0.1") | $name]
+            | unique == ["caddy"]'
+
+      - name: Caddyfile
+        run: |
+          docker run --rm -e SITE_HOST=localhost -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine \
+            caddy validate --config /etc/caddy/Caddyfile
+
+      - name: CloudFormation template and setup script
+        run: |
+          pip install -q cfn-lint==1.64.0
+          cfn-lint deploy/aws.yaml
+          bash -n deploy/setup.sh
+
   copilot-evals:
     # Claims Copilot: offline tests and the golden-set eval against the free rule-based fake (no API keys, $0).
     runs-on: ubuntu-latest

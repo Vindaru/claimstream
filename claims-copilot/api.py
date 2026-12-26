@@ -1,9 +1,10 @@
-"""copilot-api: the Claims Copilot as a web service (FastAPI). One container, five doors:
+"""copilot-api: the Claims Copilot as a web service (FastAPI). One container, six doors:
 
   GET  /           the member chat page (static/index.html)
   POST /chat       {"question": "..."} + a member's login token  ->  {"answer", "tools", "trace_id"}
   POST /feedback   {"trace_id", "rating": "up"|"down", "comment"}  ->  stored for the feedback loop
   POST /demo-login {"member_id"} -> {"token"}, for the sample members, only when DEMO_LOGIN=1
+  POST /invite-login {"invite"}  -> {"token", "member_id"}, for pilot testers (auth.py makes the links)
   GET  /health     liveness for Docker / ECS
 
   COPILOT_MODE=fake (default, $0) or live (real Claude, costs money)
@@ -31,7 +32,8 @@ from claimstream_facts import MEMBERS
 
 MAX_BODY = 8_000            # bytes: refuse giant prompts (OWASP LLM10 unbounded consumption)
 MAX_QUESTION_CHARS = 1_000
-CHATS_PER_MINUTE = int(os.getenv("CHATS_PER_MINUTE", "30"))  # per member: caps the LLM bill (threat model T-11)
+CHATS_PER_MINUTE = int(os.getenv("CHATS_PER_MINUTE", "30"))  # per person (threat model T-11)
+CHATS_PER_DAY = int(os.getenv("CHATS_PER_DAY", "1000"))  # everyone together: this is what bounds the LLM bill
 HERE = Path(__file__).parent
 FEEDBACK_FILE = Path(os.getenv("FEEDBACK_FILE", HERE / "data" / "feedback.jsonl"))
 
@@ -48,7 +50,7 @@ def live() -> bool:
 
 
 class RateLimiter:
-    """At most `limit` calls per member in any `window_s` seconds. Counts live in this process, so N copies of the
+    """At most `limit` calls per key in any `window_s` seconds. Counts live in this process, so N copies of the
     service allow N times the limit; move the counts to Redis before running more than one."""
 
     def __init__(self, limit, window_s, clock=time.monotonic):
@@ -69,10 +71,11 @@ class RateLimiter:
 
 
 LIMITER = RateLimiter(CHATS_PER_MINUTE, 60)
+DAILY_LIMITER = RateLimiter(CHATS_PER_DAY, 86_400)
 
 
-def signed_in_member(authorization: str | None = Header(default=None)) -> str:
-    """The member id from the login token. Anything less than a valid member token is a 401."""
+def signed_in_member(authorization: str | None = Header(default=None)) -> dict:
+    """The claims of the login token: member_id, and tester for pilot testers. Anything less than a valid member token is a 401."""
     scheme, _, token = (authorization or "").partition(" ")
     try:
         claims = auth.verify(token) if scheme.lower() == "bearer" else {}
@@ -80,7 +83,11 @@ def signed_in_member(authorization: str | None = Header(default=None)) -> str:
         claims = {}
     if claims.get("role") != "member" or not claims.get("member_id"):
         raise HTTPException(status_code=401, detail="sign in first", headers={"WWW-Authenticate": "Bearer"})
-    return claims["member_id"]
+    return claims
+
+
+class InviteIn(BaseModel):
+    invite: str = Field(max_length=2_000)
 
 
 class LoginIn(BaseModel):
@@ -125,23 +132,44 @@ def demo_login(body: LoginIn):
     return {"token": auth.issue("member", member_id=body.member_id)}
 
 
+@app.post("/invite-login")
+def invite_login(body: InviteIn):
+    """Trades a pilot tester's invite for a one-hour login. REVOKED_INVITES (t-01,t-02) turns testers away."""
+    revoked = {t.strip() for t in os.getenv("REVOKED_INVITES", "").split(",")}
+    try:
+        claims = auth.verify(body.invite)
+    except auth.NotSignedIn:
+        claims = {}
+    if (claims.get("role") != "invite" or not claims.get("member_id") or not claims.get("tester")
+            or claims["tester"] in revoked):
+        raise HTTPException(status_code=401, detail="this invite has expired or is not valid")
+    token = auth.issue("member", member_id=claims["member_id"], tester=claims["tester"])
+    return {"token": token, "member_id": claims["member_id"]}
+
+
+def limit(limiter, key, message):
+    if wait := limiter.wait_s(key):
+        raise HTTPException(status_code=429, detail=message, headers={"Retry-After": str(math.ceil(wait))})
+
+
 @app.post("/chat")
-def chat(body: ChatIn, member_id: str = Depends(signed_in_member)):
-    if wait := LIMITER.wait_s(member_id):
-        raise HTTPException(status_code=429, detail="too many questions, please wait a moment",
-                            headers={"Retry-After": str(math.ceil(wait))})
+def chat(body: ChatIn, caller: dict = Depends(signed_in_member)):
+    member_id = caller["member_id"]
+    # Pilot testers share the sample members, so each tester is counted on their own.
+    limit(LIMITER, caller.get("tester") or member_id, "Too many questions. Please wait a minute and try again.")
+    limit(DAILY_LIMITER, "everyone", "The demo has reached its question limit for today. Please try again tomorrow.")
     started = time.perf_counter()
     out = claims_agent.ask(body.question, member_id=member_id, channel="member-portal", fake=not live())
     return {"answer": out["answer"], "tools": out["tools"], "trace_id": out.get("trace_id"),
             "latency_ms": round((time.perf_counter() - started) * 1000, 1)}
 
 
-@app.post("/feedback", dependencies=[Depends(signed_in_member)])
-def feedback(body: FeedbackIn):
+@app.post("/feedback")
+def feedback(body: FeedbackIn, caller: dict = Depends(signed_in_member)):
     """Thumbs up/down. Stored without the member id (PHI); the trace id links it to the masked Langfuse trace."""
     FEEDBACK_FILE.parent.mkdir(parents=True, exist_ok=True)
     row = {"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "app_version": claims_agent.APP_VERSION,
-           **body.model_dump()}
+           "tester": caller.get("tester"), **body.model_dump()}
     with FEEDBACK_FILE.open("a") as f:
         f.write(json.dumps(row) + "\n")
     return {"stored": True}
