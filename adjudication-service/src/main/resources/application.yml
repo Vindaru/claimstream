@@ -8,6 +8,8 @@ spring:
     hikari:
       # Same Postgres server as intake, but its own schema: each service owns its tables (database per service).
       schema: adjudication
+      # Give up on a database that is away after 5 s; the claim is tried again (KafkaErrorHandling).
+      connection-timeout: 5000
   flyway:
     schemas: adjudication
     default-schema: adjudication

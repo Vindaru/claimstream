@@ -120,10 +120,12 @@ test('bold text is shown as bold, and only bold: other markup stays text', async
 test('shows that it is working, and keeps one conversation id until the member changes', async ({ page }) => {
   const ids: string[] = [];
   let release = () => {};
+  // Made before the page asks anything, so releasing it early works too.
+  const firstAnswer = new Promise<void>((done) => { release = done; });
   await page.route('**/demo-login', (route) => route.fulfill({ json: { token: 't' } }));
   await page.route('**/chat', async (route) => {
     ids.push(route.request().postDataJSON().conversation_id);
-    if (ids.length === 1) await new Promise<void>((done) => { release = done; });
+    if (ids.length === 1) await firstAnswer;
     await route.fulfill({ json: { answer: `Answer ${ids.length}`, tools: [], trace_id: 't' } });
   });
   await page.goto('/');

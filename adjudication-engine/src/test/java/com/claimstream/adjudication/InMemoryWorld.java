@@ -50,7 +50,7 @@ final class InMemoryWorld implements MemberDirectory, ProviderDirectory, FeeSche
     }
 
     @Override
-    public Optional<Member> find(MemberId id) {
+    public Optional<Member> find(MemberId id, LocalDate dateOfService) {
         if (eligibilityDown) {
             throw new EligibilityUnavailableException("Eligibility source did not respond");
         }
@@ -58,7 +58,7 @@ final class InMemoryWorld implements MemberDirectory, ProviderDirectory, FeeSche
     }
 
     @Override
-    public void save(Member member) {
+    public void save(Member member, LocalDate dateOfService) {
         members.put(member.id(), member);
     }
 

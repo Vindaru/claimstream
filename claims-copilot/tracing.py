@@ -1,7 +1,7 @@
 """One place that creates the Langfuse client, with PHI masking always switched on.
 
 Every script imports get_langfuse() from here instead of calling Langfuse() itself. That way no code path can
-forget the mask: member names, member IDs and dates of birth are replaced *inside our process*, before the SDK
+forget the mask: names, member IDs, birth dates, SSNs, phones and emails are replaced *inside our process*, before the SDK
 batches anything up and sends it over the network.
 
 Even our synthetic data is masked. The habit is the point: the day a real claim flows through, it's already safe.
@@ -22,14 +22,39 @@ from claimstream_facts import MEMBERS
 REDACTED = "[REDACTED]"
 
 # Dict keys whose value is always PHI, wherever they appear (tool output, metadata, inputs).
-PHI_KEYS = {"member", "name", "member_id", "dob", "date_of_birth"}
+PHI_KEYS = {"member", "name", "member_id", "dob", "date_of_birth", "ssn", "phone", "email", "address"}
 
-# Member IDs look like M-1001 or M-999999.
-MEMBER_ID = re.compile(r"\bM-\d{4,6}\b")
+# Member IDs look like M-1001 and can have up to 12 digits.
+MEMBER_ID = re.compile(r"(?i)\bM-\d+\b")
 
-# A date right after a DOB label, e.g. 'DOB 1985-03-14', 'born on 03/14/1985' or '"dob": "1985-03-14"'.
+# What a person may type that no answer needs. Claim ids (CLM-261234001) and member ids (M-123456789) can look like a
+# Social Security or phone number, so digits right after "M-" are left alone; so are amounts.
+_START = r"(?<![\w$.])(?<![Mm]-)"
+_END = r"(?!\w|[-.]\d)"
+SSN = re.compile(_START + r"\d{3}([-–—. ]?)\d{2}\1\d{4}" + _END)
+PHONE = re.compile(_START + r"(?:(?:\+?1[-–. ]?)?\(?\d{3}\)?[-–. ]?\d{3}[-–. ]?\d{4}|\d{3}[-–]\d{4})" + _END)
+NPI_LABEL = re.compile(r"(?i)\bnpi\W{0,3}(?:(?:is|number|no)\W{0,3}){0,2}$")  # providers' public 10-digit number
+EMAIL = re.compile(r"[\w.+%-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63})+")
+
+# A date right after a birth label: 'DOB 1985-03-14', 'born March 14, 1985', '"dob": "1985-03-14"'.
 # Dates of service are NOT PHI on their own here and stay readable, which is why we only mask labelled dates.
-DOB = re.compile(r"(?i)\b(dob|date[ _]of[ _]birth|born(?: on)?)(\W{0,6})(\d{4}-\d{2}-\d{2}|\d{2}/\d{2}/\d{4})")
+_MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?"
+_DATE = (r"(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}"
+         rf"|{_MONTH}\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+\d{{4}}|\d{{1,2}}(?:st|nd|rd|th)?\s+(?:of\s+)?{_MONTH},?\s+\d{{4}})")
+DOB = re.compile(rf"(?i)\b(dob|d\.o\.b|date[ _]of[ _]birth|birth[ _]?da(?:y|te)|born)"
+                 rf"(\W{{0,6}}(?:(?:is|was|on|in)\W{{1,3}}){{0,2}}){_DATE}")
+
+
+def remove_identifiers(text):
+    """Takes out Social Security numbers, phone numbers, email addresses and birth dates. Used on everything a member
+    types, before Claude sees it. Names and member ids stay: a question can need them, and mask_phi hides them in
+    traces."""
+    text = DOB.sub(lambda m: f"{m.group(1)}{m.group(2)}[DOB]", text)
+    text = EMAIL.sub("[EMAIL]", text)
+    text = SSN.sub("[SSN]", text)
+    return PHONE.sub(lambda m: m.group() if NPI_LABEL.search(text[max(0, m.start() - 30):m.start()]) else "[PHONE]",
+                     text)
+
 
 # Names come from the member roster: full names, then first and last names alone ("Maria's deductible").
 # A real system would use an entity recogniser (e.g. Microsoft Presidio); a roster is enough for synthetic data.
@@ -40,11 +65,11 @@ _live_words = Counter()  # each word of those names; a lookup, so masking stays 
 _names_lock = threading.Lock()
 
 _names = {part for m in MEMBERS.values() for part in [m["name"], *m["name"].split()]}
-MEMBER_NAME = re.compile(r"\b(" + "|".join(sorted(map(re.escape, _names), key=len, reverse=True)) + r")\b")
+MEMBER_NAME = re.compile(r"\b(" + "|".join(sorted(map(re.escape, _names), key=len, reverse=True)) + r")\b", re.IGNORECASE)
 
 
 def _words(name):
-    return {word for word in re.findall(r"\w+", name) if len(word) > 1}
+    return {word.lower() for word in re.findall(r"\w+", name) if len(word) > 1}
 
 
 def remember_name(name):
@@ -61,7 +86,7 @@ def remember_name(name):
 
 def _mask_names(text):
     text = MEMBER_NAME.sub("[NAME]", text)
-    return re.sub(r"\w+", lambda m: "[NAME]" if _live_words[m.group()] > 0 else m.group(), text)
+    return re.sub(r"\w+", lambda m: "[NAME]" if _live_words[m.group().lower()] > 0 else m.group(), text)
 
 
 def mask_phi(*, data, **kwargs):
@@ -71,9 +96,7 @@ def mask_phi(*, data, **kwargs):
     if isinstance(data, (list, tuple)):
         return [mask_phi(data=v) for v in data]
     if isinstance(data, str):
-        data = DOB.sub(lambda m: f"{m.group(1)}{m.group(2)}[DOB]", data)
-        data = MEMBER_ID.sub("[MEMBER_ID]", data)
-        return _mask_names(data)
+        return _mask_names(remove_identifiers(MEMBER_ID.sub("[MEMBER_ID]", data)))
     if data is None or isinstance(data, (bool, int, float)):
         return data  # nothing to hide
     # Objects: LangChain messages (pydantic) and LangGraph updates (dataclasses) arrive as objects, not dicts.

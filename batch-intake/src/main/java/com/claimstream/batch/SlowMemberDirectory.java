@@ -4,6 +4,7 @@ import com.claimstream.adjudication.ports.MemberDirectory;
 import com.claimstream.domain.Member;
 import com.claimstream.domain.MemberId;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.Optional;
 
 /**
@@ -21,7 +22,7 @@ public final class SlowMemberDirectory implements MemberDirectory {
     }
 
     @Override
-    public Optional<Member> find(MemberId id) {
+    public Optional<Member> find(MemberId id, LocalDate dateOfService) {
         if (!latency.isZero()) {
             try {
                 Thread.sleep(latency);
@@ -30,11 +31,11 @@ public final class SlowMemberDirectory implements MemberDirectory {
                 throw new IllegalStateException("Interrupted during member lookup", e);
             }
         }
-        return delegate.find(id);
+        return delegate.find(id, dateOfService);
     }
 
     @Override
-    public void save(Member member) {
-        delegate.save(member);
+    public void save(Member member, LocalDate dateOfService) {
+        delegate.save(member, dateOfService);
     }
 }

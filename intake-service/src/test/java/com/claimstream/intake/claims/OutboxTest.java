@@ -66,6 +66,20 @@ class OutboxTest extends PostgresAndRedis {
                 .isEqualTo(1);
     }
 
+    @Test
+    void anEventThatCanNeverBeSentIsSetAsideAndTheNextClaimStillFlows() {
+        jdbc.update("INSERT INTO outbox (topic, msg_key, event_type, payload) VALUES (?, 'M-1001', 'ClaimReceived',"
+                + " jsonb_build_object('claimId', 'CLM-5199', 'junk', repeat('x', 1500000)))", Topics.CLAIMS_RECEIVED);
+        post("key-5104", claimJson("CLM-5104", "150.00"));
+
+        assertThat(readUntilFound("CLM-5104")).isNotNull();
+        Map<String, Object> parked = jdbc.queryForMap(
+                "SELECT published_at, parked_at, park_reason FROM outbox WHERE payload->>'claimId' = 'CLM-5199'");
+        assertThat(parked.get("published_at")).isNull();
+        assertThat(parked.get("parked_at")).isNotNull();
+        assertThat((String) parked.get("park_reason")).contains("RecordTooLarge");
+    }
+
     private void post(String key, String body) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);

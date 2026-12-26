@@ -97,6 +97,8 @@ class HttpSource:
                "deductible_met": m["deductibleMet"], "deductible_remaining": m["deductibleRemaining"],
                "plan_pays_after_deductible": m["planPaysAfterDeductible"],
                "member_coinsurance": m["memberCoinsurance"]}
+        if m.get("planYear"):  # amounts are per calendar year
+            out["plan_year"] = m["planYear"]
         if m.get("coverageEnd"):
             out["coverage_end"] = m["coverageEnd"]
         return out

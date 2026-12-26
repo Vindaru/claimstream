@@ -22,11 +22,17 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>All in one database transaction: check "seen it?", run the rules, save the verdict, write the
  * ClaimAdjudicated event to the outbox. A crash anywhere rolls back everything, Kafka redelivers, and we
  * start clean. A redelivery after a successful commit finds the verdict and does nothing.
+ *
+ * <p>Two claims that look at the same totals wait for each other: same member (deductible, duplicates), or same
+ * provider and day (visit limit). Everyone else runs in parallel.
  */
 @Service
 public class ClaimAdjudicator {
 
     private static final Logger LOG = LoggerFactory.getLogger(ClaimAdjudicator.class);
+
+    private static final int MEMBER = 1;
+    private static final int PROVIDER_DAY = 2;
 
     /** What happened to one delivery: a new decision, or a duplicate we skipped. */
     public enum Outcome { DECIDED, DUPLICATE_SKIPPED }
@@ -43,6 +49,10 @@ public class ClaimAdjudicator {
 
     @Transactional
     public Outcome handle(ClaimReceived event) {
+        // Always the member first, then the provider's day, so two claims can never wait for each other in a circle.
+        lock(MEMBER, event.memberId());
+        lock(PROVIDER_DAY, event.providerNpi() + "/" + event.dateOfService());
+
         // Idempotent consumer: at-least-once delivery means this exact event may arrive twice.
         Integer seen = jdbc.queryForObject("SELECT count(*) FROM adjudications WHERE claim_id = ?",
                 Integer.class, event.claimId());
@@ -66,6 +76,11 @@ public class ClaimAdjudicator {
         outbox.append(Topics.CLAIMS_ADJUDICATED, event.memberId(), verdict);
         LOG.info("claim={} status={} reason={}", verdict.claimId(), verdict.status(), verdict.reasonCode());
         return Outcome.DECIDED;
+    }
+
+    /** Held until the transaction ends. Two names with the same hash only wait a little longer than they need to. */
+    private void lock(int kind, String name) {
+        jdbc.query("SELECT pg_advisory_xact_lock(?, hashtext(?))", rs -> { }, kind, name);
     }
 
     private static BigDecimal amount(Money money) {

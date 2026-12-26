@@ -25,10 +25,16 @@ import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.kafka.KafkaContainer;
 
 /**
@@ -36,12 +42,14 @@ import org.testcontainers.kafka.KafkaContainer;
  * verdict event out. Then the three things that go wrong in real life: the same event twice, an event that
  * breaks a rule, and a message that isn't even JSON.
  */
-@SpringBootTest
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "spring.datasource.hikari.connection-timeout=1000") // an outage test shouldn't wait 30 s
 @ActiveProfiles("sample") // Maria, James and the clinics
 @Import(TestcontainersConfiguration.class)
 class AdjudicationFlowTest {
 
     private static final Duration WAIT = Duration.ofSeconds(30);
+    private static final LocalDate DAY = LocalDate.of(2026, 10, 20);
 
     @Autowired
     private KafkaContainer kafka;
@@ -61,6 +69,12 @@ class AdjudicationFlowTest {
     @Autowired
     private MemberDirectory members;
 
+    @Autowired
+    private TestRestTemplate http;
+
+    @Autowired
+    private PostgreSQLContainer<?> postgres;
+
     @Test
     void mariasOfficeVisitIsPaidAndAnnounced() throws Exception {
         send(officeVisit("CLM-5001", "M-1001"));
@@ -77,7 +91,7 @@ class AdjudicationFlowTest {
         assertThat(readUntilFound(Topics.CLAIMS_ADJUDICATED, "CLM-5001").value()).contains("PAID");
 
         // Nothing is kept in memory, so this is also what a restarted service sees: $350 + $110 met, $40 left.
-        Member maria = members.find(new MemberId("M-1001")).orElseThrow();
+        Member maria = members.find(new MemberId("M-1001"), DAY).orElseThrow();
         assertThat(maria.deductibleRemaining()).isEqualTo(Money.of("40"));
     }
 
@@ -100,8 +114,8 @@ class AdjudicationFlowTest {
     @Test
     void aMemberAddedOrChangedInTheDatabaseCountsForTheNextClaim() throws Exception {
         jdbc.update("INSERT INTO plans (code, deductible, plan_share) VALUES ('SILVER-HMO', 100, 0.70)");
-        jdbc.update("INSERT INTO members (member_id, name, plan_code, coverage_start) VALUES"
-                + " ('M-7001', 'Nadia Karim', 'SILVER-HMO', '2026-01-01')");
+        jdbc.update("INSERT INTO members (member_id, name, plan_code, coverage_start, opening_year) VALUES"
+                + " ('M-7001', 'Nadia Karim', 'SILVER-HMO', '2026-01-01', 2026)");
         send(officeVisit("CLM-5401", "M-7001"));
 
         await().atMost(WAIT).until(() -> status("CLM-5401") != null);
@@ -119,9 +133,9 @@ class AdjudicationFlowTest {
     @Test
     void aLowerPlanDeductibleDoesNotBreakAMemberWhoAlreadyMetMore() {
         jdbc.update("INSERT INTO plans (code, deductible, plan_share) VALUES ('CUT', 50, 0.80)");
-        jdbc.update("INSERT INTO members (member_id, name, plan_code, coverage_start, opening_deductible_met) VALUES"
-                + " ('M-7002', 'Omar Reyes', 'CUT', '2026-01-01', 80)");
-        assertThat(members.find(new MemberId("M-7002")).orElseThrow().deductibleRemaining()).isEqualTo(Money.ZERO);
+        jdbc.update("INSERT INTO members (member_id, name, plan_code, coverage_start, opening_year, "
+                + "opening_deductible_met) VALUES ('M-7002', 'Omar Reyes', 'CUT', '2026-01-01', 2026, 80)");
+        assertThat(members.find(new MemberId("M-7002"), DAY).orElseThrow().deductibleRemaining()).isEqualTo(Money.ZERO);
     }
 
     @Test
@@ -130,6 +144,87 @@ class AdjudicationFlowTest {
         assertThat(settings.maxClaimsPerProviderPerDay()).isEqualTo(25);
         assertThat(settings.outOfNetworkShare()).isEqualByComparingTo("0.60");
         assertThat(settings.coveredCptCodes()).contains("99213");
+    }
+
+    @Test
+    void aNewYearStartsANewDeductible() throws Exception {
+        // This member has met the 2026 deductible. The 2027 amendment: $750, by date of service.
+        send(officeVisit("CLM-5501", "M-9005", LocalDate.of(2026, 12, 30)));
+        send(officeVisit("CLM-5502", "M-9005", LocalDate.of(2027, 1, 5)));
+        send(officeVisit("CLM-5503", "M-9005", LocalDate.of(2026, 12, 31))); // sent late, still 2026
+
+        await().atMost(WAIT).until(() -> status("CLM-5503") != null);
+        assertThat(decisions.find("CLM-5501").orElseThrow().memberPays()).isEqualByComparingTo("22");
+        assertThat(decisions.find("CLM-5502").orElseThrow().memberPays()).isEqualByComparingTo("110");
+        assertThat(decisions.find("CLM-5503").orElseThrow().memberPays()).isEqualByComparingTo("22");
+        String url = "/api/v1/members/M-9005/benefits?on=";
+        assertThat(get(url + "2027-02-01")).contains("\"planYear\":2027", "\"deductibleRemaining\":640");
+        assertThat(get(url + "2026-12-31")).contains("\"planYear\":2026", "\"deductibleRemaining\":0");
+    }
+
+    @Test
+    void claimsSentDuringADatabaseOutageAreDecidedAfterIt() throws Exception {
+        String db = postgres.getDatabaseName();
+        asAdmin("ALTER DATABASE " + db + " ALLOW_CONNECTIONS false");
+        asAdmin("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '" + db + "'");
+        try {
+            send(officeVisit("CLM-5601", "M-9006"));
+            Thread.sleep(8_000); // three tries take about 4 s: long enough to have given up
+        } finally {
+            asAdmin("ALTER DATABASE " + db + " ALLOW_CONNECTIONS true");
+        }
+        await().atMost(WAIT).ignoreExceptions().until(() -> status("CLM-5601") != null);
+        assertThat(status("CLM-5601")).isEqualTo("PAID");
+    }
+
+    @Test
+    void deadLettersCanBeSentThroughAgain() throws Exception {
+        ClaimReceived stranded = officeVisit("CLM-5701", "M-9007");
+        producer.send(Topics.CLAIMS_RECEIVED_DLT, "M-9007", json.writeValueAsString(stranded)).get();
+
+        assertThat(replayAs("reviewer").getStatusCode().value()).isEqualTo(403);
+        assertThat(replayAs("service").getBody()).contains("\"replayed\":");
+        await().atMost(WAIT).until(() -> status("CLM-5701") != null);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM adjudications WHERE claim_id = 'CLM-5701'",
+                Integer.class)).isEqualTo(1);
+    }
+
+    private ResponseEntity<String> replayAs(String role) throws Exception {
+        return http.exchange("/api/v1/dead-letters/replay", HttpMethod.POST, signedIn(role), String.class);
+    }
+
+    private String get(String url) throws Exception {
+        return http.exchange(url, HttpMethod.GET, signedIn("service"), String.class).getBody();
+    }
+
+    private static HttpEntity<Void> signedIn(String role) throws Exception {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(TestTokens.of(role, Map.of()));
+        return new HttpEntity<>(headers);
+    }
+
+    private void asAdmin(String sql) throws Exception {
+        var result = postgres.execInContainer("psql", "-U", postgres.getUsername(), "-d", "template1", "-c", sql);
+        assertThat(result.getExitCode()).as(result.getStderr()).isZero();
+    }
+
+    @Test // KAF-07
+    void oneMembersClaimsAreDecidedInTheOrderTheyWereSent() throws Exception {
+        for (int n = 1; n <= 5; n++) {
+            send(officeVisit("CLM-580" + n, "M-9008", LocalDate.of(2026, 8, n)));
+        }
+        await().atMost(WAIT).until(() -> status("CLM-5805") != null);
+        assertThat(jdbc.queryForList("SELECT claim_id FROM adjudications WHERE member_id = 'M-9008'"
+                + " ORDER BY adjudicated_at", String.class))
+                .containsExactly("CLM-5801", "CLM-5802", "CLM-5803", "CLM-5804", "CLM-5805");
+    }
+
+    @Test // KAF-10
+    void aMessageWithoutAMemberGoesToTheDeadLetters() throws Exception {
+        String event = json.writeValueAsString(officeVisit("CLM-5901", "M-9009")).replace("\"M-9009\"", "null");
+        producer.send(Topics.CLAIMS_RECEIVED, "M-9009", event).get();
+        assertThat(readUntilFound(Topics.CLAIMS_RECEIVED_DLT, "CLM-5901")).isNotNull();
+        assertThat(status("CLM-5901")).isNull();
     }
 
     @Test
@@ -178,7 +273,11 @@ class AdjudicationFlowTest {
     }
 
     private static ClaimReceived officeVisit(String claimId, String memberId) {
-        return new ClaimReceived(claimId, memberId, "1234567890", LocalDate.of(2026, 10, 20),
+        return officeVisit(claimId, memberId, DAY);
+    }
+
+    private static ClaimReceived officeVisit(String claimId, String memberId, LocalDate day) {
+        return new ClaimReceived(claimId, memberId, "1234567890", day,
                 List.of(new ClaimReceived.Line(1, "99213", new BigDecimal("150.00"))));
     }
 

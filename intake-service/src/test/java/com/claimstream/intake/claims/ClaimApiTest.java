@@ -55,6 +55,16 @@ class ClaimApiTest extends PostgresAndRedis {
     }
 
     @Test
+    void aHugeBodyIsRefusedWithoutJavaDetails() {
+        var huge = post("key-4010", claimJson("CLM-4010", "150.00").replace("99213", "9".repeat(300_000)), Map.class);
+        var broken = post("key-4011", "{not json", Map.class);
+
+        assertThat(huge.getStatusCode().value()).isEqualTo(400);
+        assertThat(huge.getBody().get("detail")).isEqualTo("The body is not a valid claim in JSON, or is too large");
+        assertThat(broken.getBody().get("detail")).isEqualTo(huge.getBody().get("detail"));
+    }
+
+    @Test
     void aMissingKeyOrAnInvalidClaimIsABadRequest() {
         var noKey = post(null, claimJson("CLM-4004", "150.00"), Map.class);
         var badNpi = post("key-4005", claimJson("CLM-4005", "150.00").replace("1234567890", "12345"), Map.class);

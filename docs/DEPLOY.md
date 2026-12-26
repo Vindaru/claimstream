@@ -80,6 +80,8 @@ Anyone with a link can use it, so ask testers not to pass it on.
 | Stop all model spending now | `sudo docker compose stop copilot-api` |
 | Use a Bedrock guardrail | set `GUARDRAIL_ID` and `GUARDRAIL_VERSION` in `.env`, then `sudo docker compose up -d` |
 | Send traces to Langfuse Cloud | set `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL` in `.env`, then `sudo docker compose up -d` |
+| Send claims through again after an outage or fix | `sudo docker compose exec copilot-api python replay_dead_letters.py` (Kafka keeps them for 7 days) |
+| See events that could not be sent | `sudo docker compose exec postgres psql -U claimstream -c "SELECT id, topic, parked_at, park_reason FROM outbox WHERE parked_at IS NOT NULL"` (use `adjudication.outbox` for decisions) |
 | See errors | `sudo docker compose logs --tail 100 copilot-api` |
 | Update to the latest code | `sudo git pull && sudo ./deploy/setup.sh` |
 
@@ -88,6 +90,8 @@ Members, plans, providers, rates and rule settings are tables in the `adjudicati
 ```bash
 sudo docker compose exec postgres psql -U claimstream -c "SELECT * FROM adjudication.members LIMIT 5"
 ```
+
+`plan_amendments` holds a plan's new amounts from a year on, for example GOLD-PPO from 2027.
 
 A changed row counts for the next claim and the next question. `rule_settings` and `covered_services` are read when the
 adjudication service starts. Use invented people only.

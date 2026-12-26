@@ -8,6 +8,8 @@ import os
 import subprocess
 import sys
 
+import pytest
+
 from claimstream_facts import MEMBERS
 from claims_agent import get_member_benefits
 from tracing import mask_phi
@@ -140,3 +142,125 @@ def test_blank_langfuse_keys_mean_no_tracing():
     done = subprocess.run([sys.executable, "-c", code], env=env, cwd=os.path.dirname(__file__),
                           capture_output=True, text=True, timeout=60)
     assert done.stdout.strip() == "None", done.stderr
+
+
+# What a person types can hold anything. These never leave: not to Claude, not to a trace, not to the feedback file.
+TYPED = "I'm M-1001, my SSN is 123-45-6789, call 813-555-0142 or (813) 555-0143, mail maria.l@example.com, DOB 1985-03-14"
+SECRETS = ("123-45-6789", "555-0142", "555-0143", "maria.l@example.com", "1985-03-14")
+
+
+@pytest.mark.parametrize("text, secret", [
+    ("ssn 123456789", "123456789"), ("SSN: 123 45 6789", "123 45 6789"), ("it's 123456789.", "123456789"),
+    ("+1 813.555.0142", "555.0142"), ("social security number is 123-45-6789", "6789"), ("a.b+c@d.co.uk", "a.b+c")])
+def test_identifiers_are_removed_however_they_are_written(text, secret):
+    from tracing import remove_identifiers
+    assert secret not in remove_identifiers(text) and secret not in mask_phi(data=text)
+
+
+@pytest.mark.parametrize("text", ["Why was CLM-261234001 denied on 2026-10-20?", "NPI 1234567890 billed $1,150.00",
+                                  "What will my next $150 visit cost me? I'm M-1001"])
+def test_what_the_copilot_needs_stays_readable(text):
+    from tracing import remove_identifiers
+    assert remove_identifiers(text) == text
+
+
+@pytest.mark.parametrize("member_id", ["M-1001", "M-9000001", "M-123456789012", "m-1001"])
+def test_member_ids_of_every_length_are_masked(member_id):
+    assert mask_phi(data=f"I'm {member_id}.") == "I'm [MEMBER_ID]."
+
+
+def test_typed_identifiers_reach_neither_claude_nor_the_trace_nor_the_feedback(monkeypatch, exported, tmp_path):
+    from fastapi.testclient import TestClient
+    from langchain_core.messages import AIMessage
+
+    import api
+    import auth
+    import claims_agent
+    from test_trace_shape import ScriptedLLM
+    received = []
+
+    class Listening(ScriptedLLM):
+        def _generate(self, messages, *args, **kwargs):
+            received.append(str(messages))
+            return super()._generate(messages, *args, **kwargs)
+
+    monkeypatch.setenv("COPILOT_MODE", "live")
+    monkeypatch.setattr(claims_agent, "_MODEL", Listening(responses=[AIMessage(content="Hello."),
+                                                                     AIMessage(content="Hello again.")]))
+    monkeypatch.setattr(api, "FEEDBACK_FILE", tmp_path / "feedback.jsonl")
+    client = TestClient(api.app)
+    headers = {"Authorization": f"Bearer {auth.issue('member', member_id='M-1001')}"}
+    for question in (TYPED, "And now?"):  # the second question brings the first one along as history
+        assert client.post("/chat", json={"question": question, "conversation_id": "c1"},
+                           headers=headers).status_code == 200
+    client.post("/feedback", headers=headers, json={"question": TYPED, "answer": "Hi Maria Lopez " + TYPED,
+                                                    "comment": TYPED, "rating": "up"})
+    langfuse, exporter = exported
+    langfuse.flush()
+    feedback = (tmp_path / "feedback.jsonl").read_text()
+    for where in (*received, everything_sent(exporter), feedback):
+        assert "SSN" in where
+        assert not [s for s in SECRETS if s in where]
+    assert "Maria" not in feedback and "M-1001" not in feedback
+
+
+def test_the_tools_never_give_the_model_a_name_or_birth_date():
+    import claims_agent
+    token = claims_agent._CALLER_MEMBER_ID.set("M-1001")
+    try:
+        said = [claims_agent.get_member_benefits.invoke({}), claims_agent.list_member_claims.invoke({}),
+                claims_agent.get_claim.invoke("CLM-5001")]
+    finally:
+        claims_agent._CALLER_MEMBER_ID.reset(token)
+    for text in said:
+        assert "Maria" not in text and "Lopez" not in text and "1985" not in text
+
+
+@pytest.mark.parametrize("text, secret", [
+    ("I was born March 14, 1985", "1985"), ("DOB: 3/14/1985", "1985"), ("my birthday is on 14 March 1985", "1985"),
+    ("date of birth is 03-14-85", "14-85"), ("born on Mar. 14th 1985", "1985")])  # PHI-09, PHI-10
+def test_birth_dates_are_removed_however_they_are_written(text, secret):
+    from tracing import remove_identifiers
+    assert secret not in remove_identifiers(text) and secret not in mask_phi(data=text)
+
+
+@pytest.mark.parametrize("text", ["maria lopez has $40 left", "MARIA LOPEZ has $40 left"])  # PHI-08
+def test_names_are_masked_in_any_case(text):
+    assert mask_phi(data=text) == "[NAME] has $40 left"
+
+
+def test_every_member_in_the_test_data_is_masked():
+    """250 invented people: hyphens, accents and short names included, none of them known to this code."""
+    import re
+    from pathlib import Path
+
+    import tracing
+    sql = (Path(__file__).parent.parent / "testdata" / "claimstream_test_data.sql").read_text(encoding="utf-8")
+    people = re.findall(r"\('(M-\d+)', '((?:[^']|'')+)', '((?:[^']|'')+)', '([\d-]{10})', '([\d-]{11})', '([^']+@[^']+)', "
+                        r"'([\d-]{12})'", sql)
+    assert len(people) == 250
+    for _, _, _, _, ssn, email, phone in people:  # PHI-20: these can't belong to anyone
+        assert ssn.startswith("9") and email.endswith("@example.com") and phone[4:].startswith("555-01")
+    leaks = []
+    for member_id, first, last, dob, ssn, email, phone in people:
+        name = f"{first} {last}".replace("''", "'")
+        tracing.remember_name(name)
+        text = f"I'm {name} ({member_id}), DOB {dob}, SSN {ssn}, {email}, {phone}. {name.lower()} again, {ssn.replace('-', '')}."
+        cleaned, masked = tracing.remove_identifiers(text), mask_phi(data=text)
+        leaks += [s for s in (dob, ssn, ssn.replace("-", ""), email, phone) if s in cleaned]
+        words = [w for w in re.findall(r"\w+", name) if len(w) > 1]
+        leaks += [s for s in (member_id, dob, ssn, email, phone) if s in masked]
+        leaks += [w for w in words if re.search(rf"(?i)\b{w}\b", masked) and w.lower() not in ("name", "again", "ssn")]
+    assert not leaks
+
+
+def test_cleaning_leaves_every_evaluation_question_as_it_is():
+    """Real questions carry claim numbers, dates and amounts. If cleaning changed them, answers would get worse."""
+    import tracing
+    from pathlib import Path
+    lines = [line for name in ("golden_set.jsonl", "golden_holdout.jsonl")
+             for line in (Path(__file__).parent / name).read_text(encoding="utf-8").splitlines()]
+    questions = [json.loads(line)["question"] for line in lines]
+    assert len(questions) > 40
+    changed = [q for q in questions if tracing.remove_identifiers(q) != q]
+    assert not changed
