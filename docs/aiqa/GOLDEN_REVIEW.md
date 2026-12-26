@@ -1,7 +1,7 @@
 # Golden set: answers waiting for your review
 
 44 cases are marked `pending-review`: 34 in the golden set and 10 held out. Claude checked every expected status, reason code,
-date and amount below against `claimstream_facts.py` and found no wrong facts. That is not the human review: a person
+date and amount below against `sample_facts.json` and found no wrong facts. That is not the human review: a person
 still has to agree that each answer is what a member should hear.
 
 To accept a case, change its `draft(` to `case(` in `claims-copilot/build_golden_set.py` (for math-01, delete

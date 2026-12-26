@@ -13,6 +13,15 @@ Things that went wrong or surprised us, what we changed, and the rule we took fr
 | The page showed `**DUPLICATE_CLAIM**` with the stars | The page only shows plain text, for safety | Bold is built from text pieces; other markup stays text | Look at real output, not only at mocked output |
 | A denied duplicate didn't say what it duplicated | The engine didn't pass it on | The decision names the original, and each reason has a next step | An explanation must answer "so what do I do?" |
 
+## Hardcoded data (2026-12-26)
+
+- **Data written in code spreads.** Members lived in Java, in Python, in the web page and in the list of names that
+  traces must hide. Moving only the first would have broken the last: a member added in the database would have had
+  their name sent to the tracing tool unmasked. Before moving data, search for every copy of it.
+- **Facts go in a database, logic goes in code.** A coverage date is a fact. "Deny if coverage ended" is logic.
+- **Trying to break it finds more than planned.** A load script with a wrong field name showed that the API answered
+  with internal Java error text.
+
 ## Deploying
 
 | What happened | Why | What we changed | Rule |

@@ -90,6 +90,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?run scripts/make-env.sh first}
       CLAIMSTREAM_JWT_SECRET: ${CLAIMSTREAM_JWT_SECRET:?run scripts/make-env.sh first}
       KAFKA_BOOTSTRAP: kafka:29092
+      SPRING_PROFILES_ACTIVE: sample   # loads the invented members and clinics; leave it out for real data
     depends_on:
       postgres:
         condition: service_healthy

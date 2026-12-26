@@ -3,6 +3,7 @@
   GET  /           the member chat page (static/index.html)
   POST /chat       {"question": "..."} + a member's login token  ->  {"answer", "tools", "trace_id"}
   POST /feedback   {"trace_id", "rating": "up"|"down", "comment"}  ->  stored for the feedback loop
+  GET  /demo-members -> the members the demo page offers, only when DEMO_LOGIN=1
   POST /demo-login {"member_id"} -> {"token"}, for the sample members, only when DEMO_LOGIN=1
   POST /invite-login {"invite"}  -> {"token", "member_id"}, for pilot testers (auth.py makes the links)
   GET  /health     liveness for Docker / ECS
@@ -28,6 +29,7 @@ from pydantic import BaseModel, Field
 
 import auth
 import claims_agent
+import claims_source
 from claimstream_facts import MEMBERS
 
 MAX_BODY = 8_000            # bytes: refuse giant prompts (OWASP LLM10 unbounded consumption)
@@ -153,10 +155,33 @@ def chat_page():
     return FileResponse(HERE / "static" / "index.html")
 
 
+def _demo_members():
+    """Who the open demo page may sign in as: DEMO_MEMBERS, or the sample members. Nobody without DEMO_LOGIN=1."""
+    if os.getenv("DEMO_LOGIN") != "1":
+        return []
+    return [m.strip() for m in (os.getenv("DEMO_MEMBERS") or ",".join(MEMBERS)).split(",") if m.strip()]
+
+
+@app.get("/demo-members")
+def demo_members():
+    """Fills the member list of the demo page, with first names from the claims system."""
+    members = _demo_members()
+    if not members:
+        raise HTTPException(status_code=404)
+    found = []
+    for member_id in members:
+        try:
+            name = (claims_source.SOURCE.member(member_id) or {}).get("name", "")
+        except claims_source.SourceUnavailable:
+            name = ""
+        found.append({"member_id": member_id, "first_name": name.split(" ")[0]})
+    return found
+
+
 @app.post("/demo-login")
 def demo_login(body: LoginIn):
     """Signs anyone in as a sample member, no password: for the local demo page only, off unless DEMO_LOGIN=1."""
-    if os.getenv("DEMO_LOGIN") != "1" or body.member_id not in MEMBERS:
+    if body.member_id not in _demo_members():
         raise HTTPException(status_code=404)
     return {"token": auth.issue("member", member_id=body.member_id)}
 

@@ -1,5 +1,6 @@
 package com.claimstream.adjudicationservice;
 
+import com.claimstream.adjudication.ports.MemberDirectory;
 import com.claimstream.domain.Member;
 import com.claimstream.domain.MemberId;
 import java.math.BigDecimal;
@@ -41,9 +42,9 @@ public class DecisionController {
     }
 
     private final DecisionStore decisions;
-    private final ReferenceData members;
+    private final MemberDirectory members;
 
-    public DecisionController(DecisionStore decisions, ReferenceData members) {
+    public DecisionController(DecisionStore decisions, MemberDirectory members) {
         this.decisions = decisions;
         this.members = members;
     }

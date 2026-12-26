@@ -39,6 +39,7 @@ flowchart LR
 | 3 | A retry creates a second claim, or a key is reused for a different claim | Real Redis and Postgres in Testcontainers: same key replays the answer, a different body is refused, Postgres alone still stores one claim | `intake-service` tests | Built |
 | 4-5 | Claim saved but never announced, or announced twice | Transactional outbox tests | `intake-service` tests | Built |
 | 6 | Same event delivered twice, a message nobody can read, a deductible forgotten on restart | Real Kafka: decided once, dead-letter topic, the next claim still flows, deductible kept | `AdjudicationFlowTest` | Built |
+| 6 | A new member or changed coverage is ignored | A row is added and changed in a real Postgres, and the next claim follows it | `AdjudicationFlowTest` | Built |
 | 7 | One member reads another's claim, or an outage is reported as "no such claim" | Checks in the tool's code, tested directly | `test_tool_authorization.py`, `test_claims_source.py` | Built |
 | 8 | Wrong, invented or manipulated answers | Golden set, graders, A/B, guardrail eval, red team | sections 4 to 6 | Partial |
 | all | Each part works, the whole does not | A real claim through Intake, Kafka, the engine and the copilot | `lifecycle/` | Built |
@@ -47,7 +48,7 @@ flowchart LR
 
 | Layer | Size today | Speed | Catches |
 |---|---|---|---|
-| Unit (JUnit, pytest) | most of 116 Java and 160 Python tests | seconds | rules, money math, masking, graders |
+| Unit (JUnit, pytest) | most of 119 Java and 163 Python tests | seconds | rules, money math, masking, graders |
 | Integration (Testcontainers) | intake and adjudication flows | a minute | SQL, Redis, Kafka, races |
 | API contract | copilot and both services | seconds | status codes, roles, limits |
 | UI (Playwright) | 18, API mostly mocked | seconds | what a member sees, script injection |
@@ -199,6 +200,6 @@ Add one story from your own QA work to each step. Interviewers remember those mo
 
 - No live garak or PyRIT run, no multi-turn attack set, guardrail not tuned.
 - 34 of 45 golden answers still wait for a person's review ([GOLDEN_REVIEW.md](aiqa/GOLDEN_REVIEW.md)).
-- No load test, no accessibility test, no image vulnerability scan, base images not pinned.
+- Load was measured once by hand, not on every release. No accessibility test, no image vulnerability scan, base images not pinned.
 - Staff channels have no data scope (T-07). Login is a stand-in for an identity provider (T-02).
 - No alerting on the live server beyond what was set up in AWS.

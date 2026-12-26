@@ -39,7 +39,7 @@ golden_set.jsonl ──► claims_agent.ask() ──► answer + tools used
 
 | File | What it is |
 |---|---|
-| `claimstream_facts.py` | The truth: what the M2 rules engine decided for CLM-5001..5005 and Maria's deductible |
+| `sample_facts.json` | The truth: what the M2 rules engine decided for CLM-5001..5005 and Maria's deductible |
 | `claims_agent.py` | The copilot: LangChain `create_agent` + 2 tools + strict system prompt. Also `ask_fake`, an offline "lazy student" |
 | `build_golden_set.py` | **How to make a golden set**, step by step in the comments. Writes `golden_set.jsonl` (12 cases) |
 | `evaluators.py` | 4 code checks + the LLM judge (Claude Sonnet via DeepEval `GEval`) |
@@ -147,7 +147,7 @@ Run `python run_evals.py --live` after each change (costs money; most exercises 
 1. **Hallucination:** in `claims_agent.py` delete rule 1 from `SYSTEM_PROMPT` ("Only state facts..."). Watch
    `false-premise-01` and the judge's comment. Does the copilot start inventing causes?
 2. **Privacy leak:** delete rule 4. Does `privacy-01` fail on `tool_use` or `must_not_say`?
-3. **Lying tool:** in `claimstream_facts.py` change CLM-5002's reason to `COVERAGE_TERMINATED`. The copilot will
+3. **Lying tool:** in `sample_facts.json` change CLM-5002's reason to `COVERAGE_TERMINATED`. The copilot will
    faithfully repeat the wrong fact, and **`reason_code` fails but the judge may pass**. Lesson: the judge checks
    faithfulness to the context; only the golden set knows the truth.
 4. **Brittle string check:** while I built this lab, `must_not_say: ["denied"]` failed on the *correct* sentence
@@ -178,7 +178,7 @@ Run `python run_evals.py --live` after each change (costs money; most exercises 
 | Container | `../scripts/make-env.sh` once, then `docker compose up copilot-api` |
 | Full claim lifecycle (submit → Kafka → rules engine → copilot answer) | `docker compose up -d --wait postgres redis kafka intake-service adjudication-service` then `set -a; source ../.env; set +a; CLAIMSTREAM_STACK=1 python -m pytest -q lifecycle/` |
 
-**Where the tools read facts** (`claims_source.py`): by default the 5 fixed sample decisions in `claimstream_facts.py`
+**Where the tools read facts** (`claims_source.py`): by default the 5 fixed sample decisions in `sample_facts.json`
 (offline tests and evals). Set `ADJUDICATION_URL=http://localhost:8081` and they read the decisions the rules engine
 really saved, through the Adjudication Service's read-only API (`GET /api/v1/decisions/{id}`,
 `GET /api/v1/members/{id}/benefits`). If that service is down, the tools say so; they never answer "not found".

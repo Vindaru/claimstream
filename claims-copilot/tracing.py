@@ -12,6 +12,8 @@ import hmac
 import os
 import re
 import secrets
+import threading
+from collections import Counter, OrderedDict
 
 from langfuse import Langfuse
 
@@ -31,8 +33,35 @@ DOB = re.compile(r"(?i)\b(dob|date[ _]of[ _]birth|born(?: on)?)(\W{0,6})(\d{4}-\
 
 # Names come from the member roster: full names, then first and last names alone ("Maria's deductible").
 # A real system would use an entity recogniser (e.g. Microsoft Presidio); a roster is enough for synthetic data.
+# The sample members are known from the start; members of the live service are added when they sign in (remember_name).
+MAX_LIVE_NAMES = 1000
+_live_names = OrderedDict()  # least recently used first
+_live_words = Counter()  # each word of those names; a lookup, so masking stays fast however many there are
+_names_lock = threading.Lock()
+
 _names = {part for m in MEMBERS.values() for part in [m["name"], *m["name"].split()]}
 MEMBER_NAME = re.compile(r"\b(" + "|".join(sorted(map(re.escape, _names), key=len, reverse=True)) + r")\b")
+
+
+def _words(name):
+    return {word for word in re.findall(r"\w+", name) if len(word) > 1}
+
+
+def remember_name(name):
+    """Mask this member's name in every trace from now on."""
+    with _names_lock:
+        if name not in _live_names:
+            _live_words.update(_words(name))
+        _live_names[name] = True
+        _live_names.move_to_end(name)
+        if len(_live_names) > MAX_LIVE_NAMES:
+            forgotten, _ = _live_names.popitem(last=False)
+            _live_words.subtract(_words(forgotten))
+
+
+def _mask_names(text):
+    text = MEMBER_NAME.sub("[NAME]", text)
+    return re.sub(r"\w+", lambda m: "[NAME]" if _live_words[m.group()] > 0 else m.group(), text)
 
 
 def mask_phi(*, data, **kwargs):
@@ -44,7 +73,7 @@ def mask_phi(*, data, **kwargs):
     if isinstance(data, str):
         data = DOB.sub(lambda m: f"{m.group(1)}{m.group(2)}[DOB]", data)
         data = MEMBER_ID.sub("[MEMBER_ID]", data)
-        return MEMBER_NAME.sub("[NAME]", data)
+        return _mask_names(data)
     if data is None or isinstance(data, (bool, int, float)):
         return data  # nothing to hide
     # Objects: LangChain messages (pydantic) and LangGraph updates (dataclasses) arrive as objects, not dicts.
@@ -68,6 +97,11 @@ for _name in ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL")
 if os.getenv("LANGFUSE_PUBLIC_KEY") and not os.getenv("USER_ID_SALT"):
     raise RuntimeError("USER_ID_SALT must be set to a long random string before traces are sent to Langfuse")
 _USER_ID_SALT = (os.getenv("USER_ID_SALT") or secrets.token_hex(32)).encode()
+
+
+def leaves_this_process():
+    """Traces go somewhere only when a Langfuse key is set."""
+    return bool(os.getenv("LANGFUSE_PUBLIC_KEY"))
 
 
 def pseudonymous_user_id(member_id):

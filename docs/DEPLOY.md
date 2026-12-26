@@ -83,6 +83,15 @@ Anyone with a link can use it, so ask testers not to pass it on.
 | See errors | `sudo docker compose logs --tail 100 copilot-api` |
 | Update to the latest code | `sudo git pull && sudo ./deploy/setup.sh` |
 
+Members, plans, providers, rates and rule settings are tables in the `adjudication` schema. To see or change them:
+
+```bash
+sudo docker compose exec postgres psql -U claimstream -c "SELECT * FROM adjudication.members LIMIT 5"
+```
+
+A changed row counts for the next claim and the next question. `rule_settings` and `covered_services` are read when the
+adjudication service starts. Use invented people only.
+
 `.env` belongs to root: edit it with `sudo nano .env`.
 
 ## 6. Take it down

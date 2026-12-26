@@ -40,5 +40,5 @@ Kafka from one service is a dual write with no shared transaction. Kafka and any
 - Intake answers without waiting for adjudication; the two deploy and scale separately.
 - Delivery is at least once; every consumer must be idempotent (documented in each listener).
 - Up to ~200 ms extra latency from polling.
-- Deductibles are still in the Adjudication Service's memory (`ReferenceData`); M6/M7 fix that.
+- Deductibles were in the Adjudication Service's memory. Since 2026-12-26 they are in Postgres (`JdbcReferenceData`).
 - New things to monitor: outbox backlog (`published_at IS NULL`), consumer lag, DLT size.

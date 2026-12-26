@@ -74,7 +74,7 @@ def test_live_claims_name_the_original_and_the_next_step(as_maria, monkeypatch):
     row = {"claimId": "CLM-5002", "memberId": "M-1001", "status": "DENIED", "reasonCode": "DUPLICATE_CLAIM",
            "message": "CLM-5002 duplicates a claim already paid", "allowed": None, "planPays": None,
            "memberPays": None, "adjudicatedAt": "2026-12-26T20:14:00Z", "dateOfService": "2026-10-20",
-           "duplicateOf": "CLM-5001"}
+           "duplicateOf": "CLM-5001", "nextStep": "Your provider sends a corrected claim."}
 
     def service(request):
         path = request.url.path

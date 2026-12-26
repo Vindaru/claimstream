@@ -3,6 +3,8 @@ package com.claimstream.adjudicationservice;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.claimstream.adjudication.RuleSettings;
+import com.claimstream.adjudication.ports.MemberDirectory;
 import com.claimstream.domain.Member;
 import com.claimstream.domain.MemberId;
 import com.claimstream.domain.Money;
@@ -26,6 +28,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.test.context.ActiveProfiles;
 import org.testcontainers.kafka.KafkaContainer;
 
 /**
@@ -34,6 +37,7 @@ import org.testcontainers.kafka.KafkaContainer;
  * breaks a rule, and a message that isn't even JSON.
  */
 @SpringBootTest
+@ActiveProfiles("sample") // Maria, James and the clinics
 @Import(TestcontainersConfiguration.class)
 class AdjudicationFlowTest {
 
@@ -55,7 +59,7 @@ class AdjudicationFlowTest {
     private DecisionStore decisions;
 
     @Autowired
-    private DeductibleLedger ledger;
+    private MemberDirectory members;
 
     @Test
     void mariasOfficeVisitIsPaidAndAnnounced() throws Exception {
@@ -72,8 +76,8 @@ class AdjudicationFlowTest {
 
         assertThat(readUntilFound(Topics.CLAIMS_ADJUDICATED, "CLM-5001").value()).contains("PAID");
 
-        // A new ReferenceData is what a restarted service has: $350 + $110 met, so $40 left, not $150 again.
-        Member maria = new ReferenceData(ledger).find(new MemberId("M-1001")).orElseThrow();
+        // Nothing is kept in memory, so this is also what a restarted service sees: $350 + $110 met, $40 left.
+        Member maria = members.find(new MemberId("M-1001")).orElseThrow();
         assertThat(maria.deductibleRemaining()).isEqualTo(Money.of("40"));
     }
 
@@ -91,6 +95,41 @@ class AdjudicationFlowTest {
         assertThat(decisions.forMember("M-9003")).extracting(DecisionStore.Decision::claimId)
                 .containsExactly("CLM-5302", "CLM-5301"); // newest first
         assertThat(decisions.forMember("M-9999")).isEmpty();
+    }
+
+    @Test
+    void aMemberAddedOrChangedInTheDatabaseCountsForTheNextClaim() throws Exception {
+        jdbc.update("INSERT INTO plans (code, deductible, plan_share) VALUES ('SILVER-HMO', 100, 0.70)");
+        jdbc.update("INSERT INTO members (member_id, name, plan_code, coverage_start) VALUES"
+                + " ('M-7001', 'Nadia Karim', 'SILVER-HMO', '2026-01-01')");
+        send(officeVisit("CLM-5401", "M-7001"));
+
+        await().atMost(WAIT).until(() -> status("CLM-5401") != null);
+        DecisionStore.Decision paid = decisions.find("CLM-5401").orElseThrow();
+        assertThat(paid.memberPays()).isEqualByComparingTo("103"); // $100 deductible + 30% of $10
+
+        jdbc.update("UPDATE members SET coverage_end = '2026-09-30' WHERE member_id = 'M-7001'");
+        send(officeVisit("CLM-5402", "M-7001"));
+        await().atMost(WAIT).until(() -> status("CLM-5402") != null);
+        DecisionStore.Decision denied = decisions.find("CLM-5402").orElseThrow();
+        assertThat(denied.reasonCode()).isEqualTo("COVERAGE_TERMINATED");
+        assertThat(denied.nextStep()).contains("180 days");
+    }
+
+    @Test
+    void aLowerPlanDeductibleDoesNotBreakAMemberWhoAlreadyMetMore() {
+        jdbc.update("INSERT INTO plans (code, deductible, plan_share) VALUES ('CUT', 50, 0.80)");
+        jdbc.update("INSERT INTO members (member_id, name, plan_code, coverage_start, opening_deductible_met) VALUES"
+                + " ('M-7002', 'Omar Reyes', 'CUT', '2026-01-01', 80)");
+        assertThat(members.find(new MemberId("M-7002")).orElseThrow().deductibleRemaining()).isEqualTo(Money.ZERO);
+    }
+
+    @Test
+    void theRuleSettingsComeFromTheDatabase() {
+        RuleSettings settings = new JdbcReferenceData(jdbc).ruleSettings();
+        assertThat(settings.maxClaimsPerProviderPerDay()).isEqualTo(25);
+        assertThat(settings.outOfNetworkShare()).isEqualByComparingTo("0.60");
+        assertThat(settings.coveredCptCodes()).contains("99213");
     }
 
     @Test

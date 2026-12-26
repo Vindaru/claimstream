@@ -17,10 +17,12 @@ public class DecisionStore {
     /**
      * One saved verdict. Amounts are null unless the claim was paid; reasonCode is empty for a paid claim.
      * duplicateOf is the paid claim that a DUPLICATE_CLAIM denial repeats, otherwise null.
+     * nextStep is what the member can do about it, if the plan says so.
      */
     public record Decision(String claimId, String memberId, String status, String reasonCode, String message,
                            BigDecimal allowed, BigDecimal planPays, BigDecimal memberPays,
-                           OffsetDateTime adjudicatedAt, LocalDate dateOfService, String duplicateOf) {
+                           OffsetDateTime adjudicatedAt, LocalDate dateOfService, String duplicateOf,
+                           String nextStep) {
     }
 
     private static final int MOST_RECENT = 10;
@@ -28,9 +30,10 @@ public class DecisionStore {
     // claim_history has what the duplicate rule compared: same member, provider, date and services, already paid.
     private static final String SELECT = """
             SELECT a.claim_id, a.member_id, a.status, a.reason_code, a.message, a.allowed, a.plan_pays, a.member_pays,
-                   a.adjudicated_at, h.date_of_service, original.claim_id AS duplicate_of
+                   a.adjudicated_at, h.date_of_service, original.claim_id AS duplicate_of, r.next_step
             FROM adjudications a
             LEFT JOIN claim_history h ON h.claim_id = a.claim_id
+            LEFT JOIN reason_codes r ON r.code = a.reason_code
             LEFT JOIN claim_history original ON a.reason_code = 'DUPLICATE_CLAIM' AND original.status = 'PAID'
                  AND original.member_id = h.member_id AND original.provider_npi = h.provider_npi
                  AND original.date_of_service = h.date_of_service AND original.cpt_codes = h.cpt_codes
@@ -57,6 +60,7 @@ public class DecisionStore {
                 rs.getString("reason_code"), rs.getString("message"), rs.getBigDecimal("allowed"),
                 rs.getBigDecimal("plan_pays"), rs.getBigDecimal("member_pays"),
                 rs.getObject("adjudicated_at", OffsetDateTime.class),
-                rs.getObject("date_of_service", LocalDate.class), rs.getString("duplicate_of"));
+                rs.getObject("date_of_service", LocalDate.class), rs.getString("duplicate_of"),
+                rs.getString("next_step"));
     }
 }

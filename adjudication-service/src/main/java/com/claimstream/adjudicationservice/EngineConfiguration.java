@@ -9,7 +9,8 @@ import org.springframework.context.annotation.Configuration;
 public class EngineConfiguration {
 
     @Bean
-    AdjudicationEngine adjudicationEngine(ReferenceData reference, JdbcClaimHistory history) {
-        return AdjudicationEngine.withStandardRules(reference, reference, reference, history);
+    AdjudicationEngine adjudicationEngine(JdbcReferenceData reference, JdbcClaimHistory history) {
+        return AdjudicationEngine.withStandardRules(reference, reference, reference, history,
+                reference.ruleSettings());
     }
 }

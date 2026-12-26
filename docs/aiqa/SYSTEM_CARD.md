@@ -1,7 +1,7 @@
 # Claims Copilot: system card
 
 A one-page description of what the Claims Copilot is, what it may and may not do, how it is tested, and what is
-still open. Read this before changing the copilot or relying on it. All data is synthetic (`claimstream_facts.py`).
+still open. Read this before changing the copilot or relying on it. All data is synthetic (`sample_facts.json`).
 
 ## What it is
 

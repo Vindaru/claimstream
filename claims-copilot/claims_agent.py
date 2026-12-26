@@ -17,7 +17,7 @@ from langfuse.langchain import CallbackHandler
 
 import claims_source  # where the tools read decisions: the fixed sample file, or the live Adjudication Service
 import tracing  # registers the PHI-masked Langfuse client before anything below can trace
-from claimstream_facts import MEMBERS, NEXT_STEPS
+from claimstream_facts import MEMBERS
 
 AGENT_MODEL = os.getenv("AGENT_MODEL", "claude-haiku-5-5")
 APP_VERSION = "claims-copilot-0.5"  # bump when the bot's behaviour changes; Langfuse can filter and compare by it
@@ -85,11 +85,6 @@ def _member_or_caller(member_id: str) -> str:
     return (member_id or "").strip().upper() or _CALLER_MEMBER_ID.get() or ""
 
 
-def _with_next_step(claim: dict) -> dict:
-    step = NEXT_STEPS.get(claim.get("reason_code"))
-    return {**claim, "next_step": step} if step else claim
-
-
 @tool
 def get_claim(claim_id: str) -> str:
     """Look up one ClaimStream claim by id (like CLM-5001): status, reason code, amounts and explanation."""
@@ -99,7 +94,7 @@ def get_claim(claim_id: str) -> str:
         return json.dumps({"error": _UNAVAILABLE})
     if not claim or not _caller_may_see(claim["member_id"]):
         return json.dumps({"error": _NOT_FOUND.format(kind="claim", id=claim_id)})
-    return json.dumps(_with_next_step(claim), default=str)
+    return json.dumps(claim, default=str)
 
 
 @tool
@@ -115,7 +110,7 @@ def list_member_claims(member_id: str = "") -> str:
         claims = claims_source.SOURCE.claims_of(key)
     except claims_source.SourceUnavailable:
         return json.dumps({"error": _UNAVAILABLE})
-    return json.dumps({"claims": [_with_next_step(c) for c in claims]}, default=str)
+    return json.dumps({"claims": claims}, default=str)
 
 
 @tool
@@ -242,6 +237,15 @@ def route_intent(question: str) -> str:
             "claim-status" if "clm-" in q else "other")
 
 
+def _learn_name(member_id):
+    """People introduce themselves in the question, which is traced before any tool looks them up. Looking them up first
+    lets the trace mask their name. If the claims system is down, only names seen before are masked."""
+    try:
+        claims_source.SOURCE.member(member_id.strip().upper())
+    except claims_source.SourceUnavailable:
+        pass
+
+
 @observe(name="claims-copilot", capture_input=False)  # the root: one trace per question
 def ask(question: str, session_id=None, member_id=None, channel="member-portal", fake=False,
         callbacks=None, model=None, langchain_tracing=True, prompt_version=None, history=None) -> dict:
@@ -252,6 +256,8 @@ def ask(question: str, session_id=None, member_id=None, channel="member-portal",
     fake=True swaps Claude for free rule-based stand-ins (fakes.py): same agent, same tools, same trace shape, $0.
     langchain_tracing=False turns off the LangChain callback, so you can compare with manual-only tracing.
     """
+    if member_id and tracing.leaves_this_process():
+        _learn_name(member_id)
     langfuse = get_client()
     langfuse.update_current_span(input={"question": question})  # capture_input=False: we choose what's recorded
 
@@ -309,8 +315,8 @@ def ask_fake(question: str, callbacks=None) -> dict:
     """
     ids = re.findall(r"CLM-\d+", question.upper())
     if not ids:
-        member = MEMBERS["M-1001"]
-        return {"answer": f"Maria has ${member['deductible_remaining']:.0f} of her deductible left.",
+        member = next(iter(MEMBERS.values()))
+        return {"answer": f"{member['name'].split()[0]} has ${member['deductible_remaining']:.0f} of their deductible left.",
                 "tools": ["get_member_benefits"]}
     parts = []
     for claim_id in ids:

@@ -27,10 +27,7 @@
   <p id="tester" hidden></p>
   <div id="picker">
   <label for="member">Signed in as member</label>
-  <select id="member" aria-label="Member">
-    <option value="M-1001">M-1001 (Maria)</option>
-    <option value="M-2002">M-2002 (James)</option>
-  </select>
+  <select id="member" aria-label="Member"></select>
   </div>
   <div id="log" role="log" aria-live="polite"></div>
   <form id="ask">
@@ -79,11 +76,23 @@
     document.getElementById('picker').hidden = true;
     inviteLogin().catch(() => add('error', 'The copilot is not reachable right now.'));
   }
+  async function loadMembers() {
+    const res = await fetch('/demo-members');
+    if (!res.ok) return;
+    for (const m of await res.json()) {
+      const option = document.createElement('option');
+      option.value = m.member_id;
+      option.textContent = m.first_name ? `${m.member_id} (${m.first_name})` : m.member_id;
+      document.getElementById('member').appendChild(option);
+    }
+  }
+  const membersLoaded = invite ? null : loadMembers().catch(() => {});  // if it fails, asking a question says so
   async function authHeaders() {
     if (invite) {
       if (!tokens.invite) await inviteLogin();
       return tokens.invite && { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tokens.invite };
     }
+    await membersLoaded;
     const member = document.getElementById('member').value;
     if (!tokens[member]) {
       const res = await fetch('/demo-login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
