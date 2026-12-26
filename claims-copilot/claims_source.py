@@ -12,7 +12,8 @@ import os
 import httpx
 
 import auth
-from claimstream_facts import CLAIMS, MEMBERS
+from claimstream_facts import CLAIMS, MEMBERS, NEXT_STEPS
+from tracing import remember_name
 
 
 class SourceUnavailable(Exception):
@@ -23,7 +24,19 @@ class FileSource:
     name = "file"
 
     def claim(self, claim_id):
-        return CLAIMS.get(claim_id)
+        claim = CLAIMS.get(claim_id)
+        return claim and self._with_next_step(claim)
+
+    @staticmethod
+    def _with_next_step(claim):
+        step = NEXT_STEPS.get(claim["reason_code"])
+        return {**claim, "next_step": step} if step else claim
+
+    def claims_of(self, member_id):
+        """The member's claims, newest first."""
+        return [{"claim_id": claim_id, **self._with_next_step(claim)}
+                for claim_id, claim in sorted(CLAIMS.items(), reverse=True)
+                if claim["member_id"] == member_id]
 
     def member(self, member_id):
         return MEMBERS.get(member_id)
@@ -54,22 +67,32 @@ class HttpSource:
 
     def claim(self, claim_id):
         d = self._get(f"/api/v1/decisions/{claim_id}")
-        if d is None:
-            return None
+        return None if d is None else self._shape(d)
+
+    def claims_of(self, member_id):
+        """The member's latest claims, newest first."""
+        return [self._shape(d) for d in self._get(f"/api/v1/members/{member_id}/decisions") or []]
+
+    @staticmethod
+    def _shape(d):
         paid = d["status"] == "PAID"
         explanation = d.get("message") or ""
         if paid:
             explanation = (f"Allowed ${d['allowed']:.2f}: the plan paid ${d['planPays']:.2f} and the member owes "
                            f"${d['memberPays']:.2f}.")
+        if d.get("duplicateOf"):
+            explanation += f". The original claim is {d['duplicateOf']}, which was paid."
         return {"claim_id": d["claimId"], "member_id": d["memberId"], "status": d["status"],
                 "reason_code": d.get("reasonCode") or None, "explanation": explanation,
                 "allowed": d.get("allowed"), "plan_paid": d.get("planPays"), "member_owes": d.get("memberPays"),
-                "decided_at": d.get("adjudicatedAt")}
+                "date_of_service": d.get("dateOfService"), "decided_at": d.get("adjudicatedAt"),
+                **({"next_step": d["nextStep"]} if d.get("nextStep") else {})}
 
     def member(self, member_id):
         m = self._get(f"/api/v1/members/{member_id}/benefits")
         if m is None:
             return None
+        remember_name(m["name"])  # so traces mask it
         out = {"name": m["name"], "plan": m["plan"], "deductible": m["deductible"],
                "deductible_met": m["deductibleMet"], "deductible_remaining": m["deductibleRemaining"],
                "plan_pays_after_deductible": m["planPaysAfterDeductible"],

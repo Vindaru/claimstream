@@ -72,16 +72,40 @@ def test_masked_client_is_registered_when_the_agent_is_imported():
     subprocess.run([sys.executable, "-c", check], env=env, cwd=os.path.dirname(__file__), check=True)
 
 
+def test_a_member_who_exists_only_in_the_database_is_masked_too(monkeypatch, exported):
+    """The live service knows members that no file in this repo names. Their question is traced before any tool runs."""
+    import httpx
+
+    import claims_agent
+    import claims_source
+    member = {"memberId": "M-7001", "name": "Nadia Karim", "plan": "P", "deductible": 1.0, "deductibleMet": 0.0,
+              "deductibleRemaining": 1.0, "planPaysAfterDeductible": "80%", "memberCoinsurance": "20%"}
+    monkeypatch.setattr(claims_source, "SOURCE", claims_source.HttpSource("http://a", client=httpx.Client(
+        transport=httpx.MockTransport(lambda r: httpx.Response(200, json=member)))))
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-test")  # tracing is on
+    langfuse, exporter = exported
+    claims_agent.ask("I'm Nadia Karim. How much of my deductible is left?", member_id="M-7001", fake=True)
+    langfuse.flush()
+    sent = everything_sent(exporter)
+    assert "deductible" in sent and "Nadia" not in sent and "Karim" not in sent
+
+
+def test_the_list_of_live_names_stays_bounded():
+    import tracing
+    for n in range(tracing.MAX_LIVE_NAMES + 5):
+        tracing.remember_name(f"Zed{n} Quux{n}")
+    assert len(tracing._live_names) == tracing.MAX_LIVE_NAMES
+    assert "Zed" not in tracing.mask_phi(data=f"Hello Zed{n}")
+
+
 def test_full_agent_trace_has_no_phi(monkeypatch, exported):
     """End to end: the LLM generations recorded by the LangChain callback include the whole conversation, tool
     results included. Maria's record passes through the agent and must still arrive masked."""
-    import anthropic
     from langchain_core.messages import AIMessage
 
     import claims_agent
-    from test_trace_shape import FakeAnthropic, ScriptedLLM
+    from test_trace_shape import ScriptedLLM
 
-    monkeypatch.setattr(anthropic, "Anthropic", FakeAnthropic)
     langfuse, exporter = exported
     llm = ScriptedLLM(responses=[
         AIMessage(content="", tool_calls=[{"name": "get_member_benefits", "args": {"member_id": "M-1001"},

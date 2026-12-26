@@ -76,6 +76,16 @@ def test_demo_login_signs_in_sample_members_only(client, monkeypatch):
     token = client.post("/demo-login", json={"member_id": "M-2002"}).json()["token"]
     assert "COVERAGE_TERMINATED" in chat(client, token, "Why was CLM-5003 denied?").json()["answer"]
     assert client.post("/demo-login", json={"member_id": "M-7777"}).status_code == 404
+    assert [m["member_id"] for m in client.get("/demo-members").json()] == ["M-1001", "M-2002"]
+
+
+def test_demo_members_are_a_setting(client, monkeypatch):
+    monkeypatch.delenv("DEMO_LOGIN", raising=False)
+    assert client.get("/demo-members").status_code == 404
+    monkeypatch.setenv("DEMO_LOGIN", "1")
+    monkeypatch.setenv("DEMO_MEMBERS", "M-2002")
+    assert client.get("/demo-members").json() == [{"member_id": "M-2002", "first_name": "James"}]
+    assert client.post("/demo-login", json={"member_id": "M-1001"}).status_code == 404
 
 
 def test_rate_limit_is_per_member(client, monkeypatch):

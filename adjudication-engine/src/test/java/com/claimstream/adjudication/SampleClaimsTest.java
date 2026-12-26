@@ -15,6 +15,8 @@ import com.claimstream.adjudication.benefits.BenefitBreakdown;
 import com.claimstream.domain.Claim;
 import com.claimstream.domain.Money;
 import com.claimstream.domain.SampleData;
+import java.util.Set;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,7 +37,8 @@ class SampleClaimsTest {
                 .provider(QUICK_CARE)
                 .rate(DR_PATEL.npi(), "99213", "110")
                 .rate(QUICK_CARE.npi(), "99213", "110");
-        engine = AdjudicationEngine.withStandardRules(world, world, world, world);
+        engine = AdjudicationEngine.withStandardRules(world, world, world, world,
+                new RuleSettings(Set.of("99213"), 25, new BigDecimal("0.60")));
     }
 
     @Test

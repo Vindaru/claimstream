@@ -24,12 +24,12 @@ def seed(client, intake, adjudication):
         return {"Authorization": f"Bearer {auth.issue('service', ttl_s=60)}"}
 
     def call(method, base, path, headers=None, **kwargs):
-        """One request, waiting for a service that is still starting (its container runs before it listens)."""
+        """One request, waiting for a service that is still starting or too busy to answer."""
         deadline = time.monotonic() + WAIT_S
         while True:
             try:
                 return client.request(method, base + path, headers=signed_in() | (headers or {}), **kwargs)
-            except httpx.ConnectError:
+            except (httpx.ConnectError, httpx.TimeoutException):  # safe to repeat: see Idempotency-Key below
                 if time.monotonic() >= deadline:
                     raise RuntimeError(f"{base} is not answering after {WAIT_S}s: check docker compose logs") from None
                 time.sleep(2)

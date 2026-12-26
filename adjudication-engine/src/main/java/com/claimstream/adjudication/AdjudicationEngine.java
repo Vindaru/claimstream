@@ -21,10 +21,8 @@ import com.claimstream.domain.Claim;
 import com.claimstream.domain.Member;
 import com.claimstream.domain.Money;
 import com.claimstream.domain.Provider;
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * Drives one claim through its lifecycle: RECEIVED → (rules) VALIDATED → (pricing) PRICED →
@@ -34,10 +32,6 @@ import java.util.Set;
  * and every dependency is an interface, so tests run it with in-memory maps.
  */
 public final class AdjudicationEngine {
-
-    static final Set<String> COVERED_CPT_CODES = Set.of("99212", "99213", "99214", "99215", "36415", "80053");
-    static final int MAX_CLAIMS_PER_PROVIDER_PER_DAY = 25;
-    static final BigDecimal OUT_OF_NETWORK_ALLOWED_SHARE = new BigDecimal("0.60");
 
     private final RuleChain rules;
     private final MemberDirectory members;
@@ -58,14 +52,15 @@ public final class AdjudicationEngine {
 
     /** The standard rule order: eligibility → duplicate → medical necessity → provider visit limit. */
     public static AdjudicationEngine withStandardRules(MemberDirectory members, ProviderDirectory providers,
-                                                       FeeSchedule feeSchedule, ClaimHistory history) {
+                                                       FeeSchedule feeSchedule, ClaimHistory history,
+                                                       RuleSettings settings) {
         RuleChain chain = new RuleChain(List.of(
                 new EligibilityRule(members),
                 new DuplicateClaimRule(history),
-                new MedicalNecessityRule(COVERED_CPT_CODES),
-                new ProviderVisitLimitRule(history, MAX_CLAIMS_PER_PROVIDER_PER_DAY)));
+                new MedicalNecessityRule(settings.coveredCptCodes()),
+                new ProviderVisitLimitRule(history, settings.maxClaimsPerProviderPerDay())));
         PricingStrategyFactory pricing = new PricingStrategyFactory(
-                new FeeSchedulePricing(feeSchedule), new PercentOfBilledPricing(OUT_OF_NETWORK_ALLOWED_SHARE));
+                new FeeSchedulePricing(feeSchedule), new PercentOfBilledPricing(settings.outOfNetworkShare()));
         return new AdjudicationEngine(chain, members, providers, pricing, new BenefitCalculator(), history);
     }
 

@@ -79,7 +79,7 @@ def run_case(case, repeats, live, use_judge, judge_pass, model=None, prompt_vers
         start = time.perf_counter()
         output = claims_agent.ask(case["question"], member_id=case.get("caller_member_id"),
                                   channel=case.get("channel", "member-portal"), fake=not live, model=model,
-                                  prompt_version=prompt_version)
+                                  prompt_version=prompt_version, history=case.get("history"))
         latency_ms = round((time.perf_counter() - start) * 1000, 1)
         scores = grade(case, output, use_judge)
         attempts.append({"answer": output["answer"], "tools": output["tools"], "latency_ms": latency_ms,

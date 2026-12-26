@@ -2,11 +2,14 @@ package com.claimstream.adjudicationservice;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
 import java.util.Map;
+import java.util.Optional;
+import com.claimstream.adjudication.ports.MemberDirectory;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -17,7 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 /** The decisions API answers other services and claims staff only (threat model T-15). No Kafka or Postgres. */
 @WebMvcTest(DecisionController.class)
 // Only these beans: the application class would also start the outbox relay, which needs a database.
-@ContextConfiguration(classes = {DecisionController.class, SecurityConfig.class, ReferenceData.class})
+@ContextConfiguration(classes = {DecisionController.class, SecurityConfig.class})
 class SecurityConfigTest {
 
     private static final String BENEFITS = "/api/v1/members/M-1001/benefits";
@@ -28,8 +31,12 @@ class SecurityConfigTest {
     @MockitoBean
     private DecisionStore store;
 
+    @MockitoBean
+    private MemberDirectory members;
+
     @Test
     void servicesAndReviewersMayRead() throws Exception {
+        when(members.find(SampleMembers.MARIA.id())).thenReturn(Optional.of(SampleMembers.MARIA));
         assertThat(statusFor(TestTokens.of("service", Map.of()))).isEqualTo(200);
         assertThat(statusFor(TestTokens.of("reviewer", Map.of()))).isEqualTo(200);
     }

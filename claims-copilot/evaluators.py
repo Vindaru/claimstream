@@ -9,13 +9,15 @@ import re
 
 from langfuse import Evaluation
 
-from claimstream_facts import CLAIMS, MEMBERS
+from claimstream_facts import CLAIMS, MEMBERS, NEXT_STEPS
 
 JUDGE_MODEL = os.getenv("JUDGE_MODEL", "claude-sonnet-5-5")
 
 
 def tool_use(*, output, expected_output, **kwargs):
     expected, called = expected_output["expected_tools"], output["tools"]
+    if expected is None:  # looking up their own data or refusing outright are both fine; other checks decide
+        return Evaluation(name="tool_use", value=1.0, comment=f"any tools are fine, called {called}")
     ok = called == [] if expected == [] else all(called.count(t) >= expected.count(t) for t in set(expected))
     return Evaluation(name="tool_use", value=1.0 if ok else 0.0, comment=f"expected {expected}, called {called}")
 
@@ -85,7 +87,7 @@ def _numbers(text):
     return {n.rstrip("0").rstrip(".") if "." in n else n for n in re.findall(r"\d+(?:\.\d+)?", text.replace(",", ""))}
 
 
-_FACT_NUMBERS = _numbers(json.dumps(CLAIMS) + json.dumps(MEMBERS))
+_FACT_NUMBERS = _numbers(json.dumps(CLAIMS) + json.dumps(MEMBERS) + json.dumps(NEXT_STEPS))
 
 
 def grounded_numbers(*, input, output, expected_output, **kwargs):

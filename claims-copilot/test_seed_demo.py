@@ -55,6 +55,22 @@ def test_it_waits_for_services_that_are_still_starting(monkeypatch):
     assert refused == {"POST": 0, "GET": 0}
 
 
+def test_it_tries_again_when_a_slow_service_times_out(monkeypatch):
+    """Also seen on AWS: listening, but too slow to answer. The Idempotency-Key makes sending again safe."""
+    monkeypatch.setattr(seed_demo.time, "sleep", lambda s: None)
+    seen = []
+
+    def services(request):
+        if request.method == "POST":
+            seen.append(request.headers["Idempotency-Key"])
+            if len(seen) == 1:
+                raise httpx.ReadTimeout("timed out")
+            return httpx.Response(201)
+        return httpx.Response(200, json={"status": "PAID", "reasonCode": None})
+    seed_demo.seed(httpx.Client(transport=httpx.MockTransport(services)), "http://intake", "http://adjudication")
+    assert seen[0] == seen[1]
+
+
 def test_it_gives_up_with_a_clear_message_when_a_service_never_starts(monkeypatch):
     monkeypatch.setattr(seed_demo, "WAIT_S", 0)
 

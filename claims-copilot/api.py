@@ -3,6 +3,7 @@
   GET  /           the member chat page (static/index.html)
   POST /chat       {"question": "..."} + a member's login token  ->  {"answer", "tools", "trace_id"}
   POST /feedback   {"trace_id", "rating": "up"|"down", "comment"}  ->  stored for the feedback loop
+  GET  /demo-members -> the members the demo page offers, only when DEMO_LOGIN=1
   POST /demo-login {"member_id"} -> {"token"}, for the sample members, only when DEMO_LOGIN=1
   POST /invite-login {"invite"}  -> {"token", "member_id"}, for pilot testers (auth.py makes the links)
   GET  /health     liveness for Docker / ECS
@@ -19,7 +20,7 @@ import math
 import os
 import threading
 import time
-from collections import defaultdict, deque
+from collections import OrderedDict, defaultdict, deque
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
@@ -28,6 +29,7 @@ from pydantic import BaseModel, Field
 
 import auth
 import claims_agent
+import claims_source
 from claimstream_facts import MEMBERS
 
 MAX_BODY = 8_000            # bytes: refuse giant prompts (OWASP LLM10 unbounded consumption)
@@ -47,6 +49,10 @@ app = FastAPI(title="ClaimStream Claims Copilot", version=claims_agent.APP_VERSI
 
 def live() -> bool:
     return os.getenv("COPILOT_MODE", "fake").lower() == "live"
+
+
+if live():
+    claims_agent.warm_up()  # before the first question, not during it
 
 
 class RateLimiter:
@@ -70,6 +76,30 @@ class RateLimiter:
             return 0
 
 
+class Conversations:
+    """The last few turns of each conversation, so "what can I do about it?" makes sense. Kept here and not taken from
+    the browser, which could otherwise put words in the copilot's mouth. In memory: a restart starts afresh."""
+
+    def __init__(self, max_turns=6, ttl_s=3600, max_kept=1000, clock=time.monotonic):
+        self.max_turns, self.ttl_s, self.max_kept, self.clock = max_turns, ttl_s, max_kept, clock
+        self._kept, self._lock = OrderedDict(), threading.Lock()  # key -> (last used, messages), oldest first
+
+    def history(self, key):
+        with self._lock:
+            used, messages = self._kept.get(key, (0, []))
+            return list(messages) if messages and self.clock() - used < self.ttl_s else []
+
+    def add(self, key, question, answer):
+        turn = [{"role": "user", "content": question}, {"role": "assistant", "content": answer}]
+        messages = (self.history(key) + turn)[-2 * self.max_turns:]
+        with self._lock:
+            self._kept[key] = (self.clock(), messages)
+            self._kept.move_to_end(key)
+            while len(self._kept) > self.max_kept:
+                self._kept.popitem(last=False)
+
+
+CONVERSATIONS = Conversations()
 LIMITER = RateLimiter(CHATS_PER_MINUTE, 60)
 DAILY_LIMITER = RateLimiter(CHATS_PER_DAY, 86_400)
 
@@ -96,6 +126,7 @@ class LoginIn(BaseModel):
 
 class ChatIn(BaseModel):
     question: str = Field(min_length=1, max_length=MAX_QUESTION_CHARS)
+    conversation_id: str | None = Field(default=None, max_length=64, pattern="^[A-Za-z0-9-]+$")
 
 
 class FeedbackIn(BaseModel):
@@ -124,10 +155,33 @@ def chat_page():
     return FileResponse(HERE / "static" / "index.html")
 
 
+def _demo_members():
+    """Who the open demo page may sign in as: DEMO_MEMBERS, or the sample members. Nobody without DEMO_LOGIN=1."""
+    if os.getenv("DEMO_LOGIN") != "1":
+        return []
+    return [m.strip() for m in (os.getenv("DEMO_MEMBERS") or ",".join(MEMBERS)).split(",") if m.strip()]
+
+
+@app.get("/demo-members")
+def demo_members():
+    """Fills the member list of the demo page, with first names from the claims system."""
+    members = _demo_members()
+    if not members:
+        raise HTTPException(status_code=404)
+    found = []
+    for member_id in members:
+        try:
+            name = (claims_source.SOURCE.member(member_id) or {}).get("name", "")
+        except claims_source.SourceUnavailable:
+            name = ""
+        found.append({"member_id": member_id, "first_name": name.split(" ")[0]})
+    return found
+
+
 @app.post("/demo-login")
 def demo_login(body: LoginIn):
     """Signs anyone in as a sample member, no password: for the local demo page only, off unless DEMO_LOGIN=1."""
-    if os.getenv("DEMO_LOGIN") != "1" or body.member_id not in MEMBERS:
+    if body.member_id not in _demo_members():
         raise HTTPException(status_code=404)
     return {"token": auth.issue("member", member_id=body.member_id)}
 
@@ -159,7 +213,12 @@ def chat(body: ChatIn, caller: dict = Depends(signed_in_member)):
     limit(LIMITER, caller.get("tester") or member_id, "Too many questions. Please wait a minute and try again.")
     limit(DAILY_LIMITER, "everyone", "The demo has reached its question limit for today. Please try again tomorrow.")
     started = time.perf_counter()
-    out = claims_agent.ask(body.question, member_id=member_id, channel="member-portal", fake=not live())
+    # The key starts with who is signed in, so knowing someone's conversation id gives nothing.
+    talk = (member_id, caller.get("tester"), body.conversation_id) if body.conversation_id else None
+    out = claims_agent.ask(body.question, member_id=member_id, channel="member-portal", fake=not live(),
+                           session_id=body.conversation_id, history=CONVERSATIONS.history(talk) if talk else None)
+    if talk and out["answer"]:
+        CONVERSATIONS.add(talk, body.question, out["answer"])
     return {"answer": out["answer"], "tools": out["tools"], "trace_id": out.get("trace_id"),
             "latency_ms": round((time.perf_counter() - started) * 1000, 1)}
 

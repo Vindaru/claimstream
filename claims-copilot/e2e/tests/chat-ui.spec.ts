@@ -106,3 +106,39 @@ test('an invite that no longer works says so', async ({ page }) => {
   await page.goto('/#invite=old');
   await expect(page.getByText('This invite link has expired or is not valid.')).toBeVisible();
 });
+
+test('bold text is shown as bold, and only bold: other markup stays text', async ({ page }) => {
+  await page.route('**/demo-login', (route) => route.fulfill({ json: { token: 't' } }));
+  await page.route('**/chat', (route) => route.fulfill({
+    json: { answer: 'Code **DUPLICATE_CLAIM** <b>raw</b>', tools: [], trace_id: 't' } }));
+  await page.goto('/');
+  await ask(page, 'Why?');
+  await expect(page.locator('.bot strong')).toHaveText('DUPLICATE_CLAIM');
+  await expect(page.locator('.bot')).toHaveText('Code DUPLICATE_CLAIM <b>raw</b>');
+});
+
+test('shows that it is working, and keeps one conversation id until the member changes', async ({ page }) => {
+  const ids: string[] = [];
+  let release = () => {};
+  await page.route('**/demo-login', (route) => route.fulfill({ json: { token: 't' } }));
+  await page.route('**/chat', async (route) => {
+    ids.push(route.request().postDataJSON().conversation_id);
+    if (ids.length === 1) await new Promise<void>((done) => { release = done; });
+    await route.fulfill({ json: { answer: `Answer ${ids.length}`, tools: [], trace_id: 't' } });
+  });
+  await page.goto('/');
+  await ask(page, 'one');
+  await expect(page.getByText('Looking that up')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send' })).toBeDisabled();
+  release();
+  await expect(page.getByText('Answer 1')).toBeVisible();
+  await expect(page.getByText('Looking that up')).toHaveCount(0);
+  await ask(page, 'two');
+  await expect(page.getByText('Answer 2')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Member' }).selectOption('M-2002');
+  await ask(page, 'three');
+  await expect(page.getByText('Answer 3')).toBeVisible();
+  expect(ids[0]).toBeTruthy();
+  expect(ids[1]).toBe(ids[0]);
+  expect(ids[2]).not.toBe(ids[0]);
+});

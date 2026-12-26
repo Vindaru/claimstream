@@ -20,7 +20,7 @@ import tracing  # registers the PHI-masked Langfuse client before anything below
 from claimstream_facts import MEMBERS
 
 AGENT_MODEL = os.getenv("AGENT_MODEL", "claude-haiku-5-5")
-APP_VERSION = "claims-copilot-0.4"  # bump when the bot's behaviour changes; Langfuse can filter and compare by it
+APP_VERSION = "claims-copilot-0.5"  # bump when the bot's behaviour changes; Langfuse can filter and compare by it
 MAX_ANSWER_TOKENS = 1024  # hard cap per Claude call, so one run can never produce a surprise bill
 MAX_AGENT_STEPS = 10  # LangGraph steps per question; stops a confused agent from looping (and paying) forever
 
@@ -40,9 +40,18 @@ SYSTEM_PROMPT_V2 = SYSTEM_PROMPT + """
 7. For cost questions, call estimate_member_cost and repeat its amounts exactly: what goes to the deductible, what
    the plan pays, what the member pays. Never calculate an amount yourself."""
 
-PROMPTS = {"v1": SYSTEM_PROMPT, "v2": SYSTEM_PROMPT_V2}
+# v3: what the first real session on AWS showed. Members don't know their ids, ask follow-ups, and want next steps.
+SYSTEM_PROMPT_V3 = SYSTEM_PROMPT_V2 + """
+8. The tools already know which member is signed in. Never ask a member for their member id. Ask for one only when a
+   tool says it needs it. If a question about claims names no claim id, call list_member_claims and answer from it;
+   don't ask for the id.
+9. For a duplicate, name the original claim. For a denied or pended claim, end with its next_step from the tool.
+10. Earlier messages are context only. Look facts up again with a tool before you repeat them.
+11. Write plain text: no headings, tables or asterisks."""
+
+PROMPTS = {"v1": SYSTEM_PROMPT, "v2": SYSTEM_PROMPT_V2, "v3": SYSTEM_PROMPT_V3}
 # The prompt that is served, and that eval_harness.py tests unless told otherwise.
-PROMPT_VERSION = os.getenv("COPILOT_PROMPT") or "v1"
+PROMPT_VERSION = os.getenv("COPILOT_PROMPT") or "v3"
 if PROMPT_VERSION not in PROMPTS:
     raise ValueError(f"unknown COPILOT_PROMPT {PROMPT_VERSION!r}: use one of {', '.join(PROMPTS)}")
 
@@ -55,9 +64,7 @@ AWS_REGION = os.getenv("AWS_REGION", "us-east-1")
 GUARDRAIL_ID = os.getenv("GUARDRAIL_ID")
 GUARDRAIL_VERSION = os.getenv("GUARDRAIL_VERSION", "DRAFT")
 
-INTENTS = ("claim-status", "denial-explanation", "benefits", "other")
-INTENT_PROMPT = ("Classify the question into exactly one label: claim-status, denial-explanation, benefits, other. "
-                 "Reply with the label only.")
+_NEEDS_MEMBER = "Which member? This tool needs a member id, like M-1001"
 
 
 # SECURITY (OWASP LLM02 / LLM06): who is asking. Set by ask() from the authenticated session, never from the
@@ -73,6 +80,11 @@ def _caller_may_see(owner_member_id: str) -> bool:
     return caller is None or caller == owner_member_id  # None = staff channel (see THREAT_MODEL.md, open risk T-07)
 
 
+def _member_or_caller(member_id: str) -> str:
+    """The id that was given, or else the signed-in member. Empty on the staff channel without an id."""
+    return (member_id or "").strip().upper() or _CALLER_MEMBER_ID.get() or ""
+
+
 @tool
 def get_claim(claim_id: str) -> str:
     """Look up one ClaimStream claim by id (like CLM-5001): status, reason code, amounts and explanation."""
@@ -86,9 +98,28 @@ def get_claim(claim_id: str) -> str:
 
 
 @tool
-def get_member_benefits(member_id: str) -> str:
-    """Look up a member's plan and deductible (like M-1001): deductible, amount met, remaining, plan share."""
-    key = member_id.strip().upper()
+def list_member_claims(member_id: str = "") -> str:
+    """List a member's latest claims, newest first, each with its status, reason code, amounts and explanation. Use it
+    when the question names no claim id. Leave member_id empty for the signed-in member."""
+    key = _member_or_caller(member_id)
+    if not key:
+        return json.dumps({"error": _NEEDS_MEMBER})
+    if not _caller_may_see(key):
+        return json.dumps({"error": _NOT_FOUND.format(kind="member", id=member_id)})
+    try:
+        claims = claims_source.SOURCE.claims_of(key)
+    except claims_source.SourceUnavailable:
+        return json.dumps({"error": _UNAVAILABLE})
+    return json.dumps({"claims": claims}, default=str)
+
+
+@tool
+def get_member_benefits(member_id: str = "") -> str:
+    """Look up a member's plan and deductible: deductible, amount met, remaining, plan share. Leave member_id empty for
+    the signed-in member."""
+    key = _member_or_caller(member_id)
+    if not key:
+        return json.dumps({"error": _NEEDS_MEMBER})
     if not _caller_may_see(key):  # checked before the lookup: another member's id never leaves this process
         return json.dumps({"error": _NOT_FOUND.format(kind="member", id=member_id)})
     try:
@@ -104,10 +135,10 @@ MAX_ALLOWED = Decimal("1000000")  # refuse absurd amounts instead of doing math 
 
 
 @tool
-def estimate_member_cost(member_id: str, allowed_amount: float) -> str:
+def estimate_member_cost(allowed_amount: float, member_id: str = "") -> str:
     """Work out what a member pays and what the plan pays for a visit with this allowed amount, using the member's
     remaining deductible. ALWAYS use this for "how much will I pay" questions and repeat its amounts exactly; never
-    calculate them yourself. member_id looks like M-1001; allowed_amount is in dollars."""
+    calculate them yourself. allowed_amount is in dollars. Leave member_id empty for the signed-in member."""
     member = json.loads(get_member_benefits.func(member_id))  # same authorization, not-found and outage answers
     if "error" in member:
         return json.dumps(member)
@@ -154,7 +185,7 @@ def search_plan_documents(query: str) -> str:
 
 # Plan-document search is behind a flag (COPILOT_PLAN_DOCS=1) so the golden-set baseline stays comparable, and
 # turning it on can be A/B tested like any other change.
-TOOLS = [get_claim, get_member_benefits, estimate_member_cost]
+TOOLS = [get_claim, list_member_claims, get_member_benefits, estimate_member_cost]
 if os.getenv("COPILOT_PLAN_DOCS") == "1":
     TOOLS.append(search_plan_documents)
 
@@ -164,15 +195,6 @@ def _text(content) -> str:
     if isinstance(content, str):
         return content
     return "".join(block.get("text", "") for block in content if isinstance(block, dict))
-
-
-def _anthropic_client():
-    """The plain Anthropic SDK client, pointed at Bedrock when COPILOT_PROVIDER=bedrock (same API, AWS auth)."""
-    if PROVIDER == "bedrock":
-        from anthropic import AnthropicBedrock
-        return AnthropicBedrock(aws_region=AWS_REGION, max_retries=int(os.getenv("BEDROCK_MAX_ATTEMPTS", "10")))
-    from anthropic import Anthropic
-    return Anthropic()
 
 
 def make_model(model_id=None, provider=None):
@@ -194,29 +216,48 @@ def make_model(model_id=None, provider=None):
     raise ValueError(f"unknown COPILOT_PROVIDER {provider!r}: use anthropic or bedrock")
 
 
-def classify_intent(question: str) -> str:
-    """One small, direct LLM call (plain Anthropic SDK, no LangChain), traced by hand as a GENERATION."""
-    messages = [{"role": "user", "content": question}]
-    # A generation is a span with LLM extras: model name, token usage and (worked out by Langfuse) cost.
-    with get_client().start_as_current_observation(as_type="generation", name="classify-intent",
-                                                   model=AGENT_MODEL, input=messages) as generation:
-        response = _anthropic_client().messages.create(model=AGENT_MODEL, max_tokens=10, system=INTENT_PROMPT,
-                                               messages=messages)
-        label = _text([block.model_dump() for block in response.content]).strip().lower()
-        generation.update(output=label, usage_details={"input": response.usage.input_tokens,
-                                                       "output": response.usage.output_tokens})
-    return label if label in INTENTS else "other"
+_MODEL = None
+
+
+def warm_up():
+    """The one model client of this process, built on first use. The API calls this at startup, because importing the
+    AWS libraries takes seconds on a small server and the first member should not wait for it."""
+    global _MODEL
+    if _MODEL is None:
+        _MODEL = make_model()
+    return _MODEL
+
+
+def route_intent(question: str) -> str:
+    """A label for filtering traces. Plain rules: nothing in the answer depends on it, so it isn't worth making the
+    member wait for an extra LLM call (it was one until 2026-12-26)."""
+    q = question.lower()
+    return ("denial-explanation" if "denied" in q or "why" in q else
+            "benefits" if "deductible" in q or "benefit" in q else
+            "claim-status" if "clm-" in q else "other")
+
+
+def _learn_name(member_id):
+    """People introduce themselves in the question, which is traced before any tool looks them up. Looking them up first
+    lets the trace mask their name. If the claims system is down, only names seen before are masked."""
+    try:
+        claims_source.SOURCE.member(member_id.strip().upper())
+    except claims_source.SourceUnavailable:
+        pass
 
 
 @observe(name="claims-copilot", capture_input=False)  # the root: one trace per question
 def ask(question: str, session_id=None, member_id=None, channel="member-portal", fake=False,
-        callbacks=None, model=None, langchain_tracing=True, prompt_version=None) -> dict:
+        callbacks=None, model=None, langchain_tracing=True, prompt_version=None, history=None) -> dict:
     """Answer one question. Returns the answer, the tools it called in order, its intent and its trace id.
 
     session_id: groups the questions of one conversation. member_id: who is asking (never sent as-is, see below).
+    history: earlier messages of this conversation, [{"role": "user" or "assistant", "content": ...}, ...].
     fake=True swaps Claude for free rule-based stand-ins (fakes.py): same agent, same tools, same trace shape, $0.
     langchain_tracing=False turns off the LangChain callback, so you can compare with manual-only tracing.
     """
+    if member_id and tracing.leaves_this_process():
+        _learn_name(member_id)
     langfuse = get_client()
     langfuse.update_current_span(input={"question": question})  # capture_input=False: we choose what's recorded
 
@@ -227,11 +268,10 @@ def ask(question: str, session_id=None, member_id=None, channel="member-portal",
             tags=["claims-copilot", channel],
             metadata={"channel": channel, "claim_ids": ",".join(sorted(set(re.findall(r"CLM-\d+", question))))},
             version=APP_VERSION):
-        if fake:
-            from fakes import RuleBasedChatModel, fake_classify_intent
-            intent, model = fake_classify_intent(question), model or RuleBasedChatModel()
-        else:
-            intent = classify_intent(question)
+        if fake and model is None:
+            from fakes import RuleBasedChatModel
+            model = RuleBasedChatModel()
+        intent = route_intent(question)
         langfuse.create_event(name="intent-routed", output=intent)  # an EVENT: a moment, no duration
 
         # Members may only see their own data. The scope comes from the session (member_id), not the question.
@@ -240,7 +280,7 @@ def ask(question: str, session_id=None, member_id=None, channel="member-portal",
         try:
             with propagate_attributes(tags=[intent]):  # known only now; Langfuse adds it to the trace's tags
                 answer, result = _run_agent(question, model, callbacks, langchain_tracing,
-                                            PROMPTS[prompt_version or PROMPT_VERSION])
+                                            PROMPTS[prompt_version or PROMPT_VERSION], history)
         finally:
             _CALLER_MEMBER_ID.reset(token)
 
@@ -251,16 +291,16 @@ def ask(question: str, session_id=None, member_id=None, channel="member-portal",
             "trace_id": langfuse.get_current_trace_id()}
 
 
-def _run_agent(question, model, callbacks, langchain_tracing, system_prompt=SYSTEM_PROMPT):
+def _run_agent(question, model, callbacks, langchain_tracing, system_prompt, history=None):
     # Context-manager style: everything inside the 'with' block nests under this AGENT observation.
     with get_client().start_as_current_observation(as_type="agent", name="run-agent", input=question) as agent_step:
         if model is None:
-            model = make_model()
+            model = warm_up()
         agent = create_agent(model, tools=TOOLS, system_prompt=system_prompt)
         # The Langfuse callback hears every LangChain event (graph node, LLM call, tool call) and records each one
         # as a nested observation under run-agent: LLM calls as generations with tokens, tools as tool spans.
         handlers = ([CallbackHandler()] if langchain_tracing else []) + list(callbacks or [])
-        result = agent.invoke({"messages": [{"role": "user", "content": question}]},
+        result = agent.invoke({"messages": [*(history or []), {"role": "user", "content": question}]},
                               config={"callbacks": handlers, "recursion_limit": MAX_AGENT_STEPS})
         answer = _text(result["messages"][-1].content)
         agent_step.update(output=answer)
@@ -275,8 +315,8 @@ def ask_fake(question: str, callbacks=None) -> dict:
     """
     ids = re.findall(r"CLM-\d+", question.upper())
     if not ids:
-        member = MEMBERS["M-1001"]
-        return {"answer": f"Maria has ${member['deductible_remaining']:.0f} of her deductible left.",
+        member = next(iter(MEMBERS.values()))
+        return {"answer": f"{member['name'].split()[0]} has ${member['deductible_remaining']:.0f} of their deductible left.",
                 "tools": ["get_member_benefits"]}
     parts = []
     for claim_id in ids:

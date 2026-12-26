@@ -1,0 +1,4 @@
+# Also loads the invented members and clinics. docker-compose.yml turns this on; a real deployment must not.
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/sample
